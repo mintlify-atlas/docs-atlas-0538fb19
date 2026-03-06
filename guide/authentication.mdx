@@ -1,0 +1,169 @@
+---
+title: Authentication
+description: Log in to Minecraft using Microsoft or offline accounts
+icon: key
+---
+
+LiquidLauncher supports two authentication methods: Microsoft authentication for online play and offline authentication for testing or private servers.
+
+## Microsoft Authentication
+
+Microsoft authentication allows you to play on online servers with your legitimate Minecraft account.
+
+<Steps>
+  <Step title="Start Microsoft Login">
+    Click the "Microsoft login" button in the launcher. This triggers the `login_microsoft` command.
+
+    ```rust
+    // Source: src-tauri/src/app/gui/commands/auth.rs:36-44
+    pub(crate) async fn login_microsoft(window: Window) -> Result<MinecraftAccount, String> {
+        let account = MinecraftAccount::auth_msa(|uri, code| {
+            debug!("enter code {} on {} to sign-in", code, uri);
+            let _ = window.emit("microsoft_code", code);
+        })
+            .await
+            .map_err(|e| format!("{}", e))?;
+        Ok(account)
+    }
+    ```
+  </Step>
+
+  <Step title="Get Authorization Code">
+    The launcher will emit a `microsoft_code` event with your unique device code. A code input field will appear in the UI.
+  </Step>
+
+  <Step title="Complete Authentication">
+    Click the "Link" button to open https://microsoft.com/link in your browser, then enter the displayed code to authorize the launcher.
+  </Step>
+
+  <Step title="Account Saved">
+    Once authenticated, your Microsoft account is saved to the launcher options and can be reused for future launches.
+  </Step>
+</Steps>
+
+<Warning>
+  If Microsoft authentication fails, you'll receive an error message. As a fallback, you can use offline authentication and manage accounts through the client's built-in account manager.
+</Warning>
+
+## Offline Authentication
+
+Offline mode creates a local account without connecting to Microsoft services. This is useful for:
+
+- Testing modifications
+- Playing on offline/LAN servers
+- Development purposes
+
+<Steps>
+  <Step title="Enter Username">
+    Enter a username in the login modal. The username must:
+    - Be between 1-16 characters long
+    - Contain only letters, numbers, and underscores
+    - Match the regex pattern: `^[a-zA-Z0-9_]+$`
+  </Step>
+
+  <Step title="Create Account">
+    Click "Offline login" to create a local account.
+
+    ```rust
+    // Source: src-tauri/src/app/gui/commands/auth.rs:30-32
+    pub(crate) async fn login_offline(username: &str) -> Result<MinecraftAccount, String> {
+        let account = MinecraftAccount::auth_offline(username.to_string()).await;
+        Ok(account)
+    }
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Offline accounts cannot be used on official Minecraft servers or servers with online-mode enabled.
+</Note>
+
+## Account Management
+
+### Refreshing Accounts
+
+Microsoft accounts need periodic token refreshes to remain valid:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/auth.rs:78-88
+pub(crate) async fn refresh(account_data: MinecraftAccount) -> Result<MinecraftAccount, String> {
+    info!("Refreshing account...");
+    let account = account_data
+        .refresh()
+        .await
+        .map_err(|e| format!("unable to refresh: {:?}", e))?;
+    info!("Account was refreshed - username {}", account.get_username());
+    Ok(account)
+}
+```
+
+The launcher automatically refreshes tokens when needed during the launch process.
+
+### Signing Out
+
+To sign out of your Minecraft account:
+
+1. Open the Settings panel
+2. Navigate to the General settings tab
+3. Click "Sign out of Minecraft Account"
+
+This will:
+- Invalidate your authentication tokens
+- Remove the account from launcher options
+- Return you to the login screen
+
+```rust
+// Source: src-tauri/src/app/gui/commands/auth.rs:92-96
+pub(crate) async fn logout(account_data: MinecraftAccount) -> Result<(), String> {
+    account_data
+        .logout()
+        .await
+        .map_err(|e| format!("unable to logout: {:?}", e))
+}
+```
+
+## Account Storage
+
+Authenticated accounts are stored in the launcher's `options.json` file under the `start.account` field:
+
+```json
+{
+  "start": {
+    "account": {
+      // Account data including tokens and profile info
+    }
+  }
+}
+```
+
+<Warning>
+  Never share your `options.json` file as it contains authentication tokens that could compromise your account.
+</Warning>
+
+## Troubleshooting
+
+### Microsoft Login Fails
+
+If Microsoft authentication fails:
+
+1. Check your internet connection
+2. Ensure your browser can access microsoft.com/link
+3. Verify the device code hasn't expired (codes expire after a few minutes)
+4. Try using offline login as a fallback
+5. Use the client's built-in account manager to authenticate after launching
+
+### Token Expired Errors
+
+If you see token-related errors:
+
+- The launcher will attempt to automatically refresh your tokens
+- If refresh fails, you'll need to re-authenticate
+- Sign out and sign back in to generate fresh tokens
+
+### Offline Username Issues
+
+Common offline username validation errors:
+
+- **Too long/short**: Username must be 1-16 characters
+- **Invalid characters**: Only alphanumeric and underscores allowed
+- **Empty username**: At least one character required

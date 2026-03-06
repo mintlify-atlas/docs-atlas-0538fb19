@@ -1,0 +1,143 @@
+---
+title: Launch Parameters
+description: Configure how LiquidLauncher launches Minecraft with custom JVM arguments, memory settings, and authentication parameters
+---
+
+Launch parameters control how LiquidLauncher starts Minecraft. These settings are defined in the `StartParameter` struct and control everything from memory allocation to authentication.
+
+## Memory Configuration
+
+<ParamField path="memory" type="u64" default="4096">
+  Amount of memory (in MB) allocated to Minecraft. The default is 4096 MB (4 GB).
+  
+  This value controls the JVM's maximum heap size (`-Xmx` flag).
+  
+  **Source:** `src-tauri/src/app/options.rs:53`
+</ParamField>
+
+## JVM Arguments
+
+<ParamField path="jvm_args" type="Vec<String>" default="None">
+  Custom JVM arguments to pass to the Java runtime when launching Minecraft.
+  
+  These arguments are added after the launcher's default JVM arguments but before the main class.
+  
+  **Example arguments:**
+  ```
+  -XX:+UseG1GC
+  -Dsun.rmi.dgc.server.gcInterval=2147483646
+  -XX:+UnlockExperimentalVMOptions
+  ```
+  
+  **Source:** `src-tauri/src/app/options.rs:51`, applied in `src-tauri/src/minecraft/launcher/mod.rs:178`
+</ParamField>
+
+## Authentication Parameters
+
+These parameters are set internally by LiquidLauncher based on your account configuration.
+
+<ParamField path="auth_player_name" type="String" required>
+  The Minecraft player's username. Used in the `${auth_player_name}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:201`
+</ParamField>
+
+<ParamField path="auth_uuid" type="String" required>
+  The player's UUID. Used in the `${auth_uuid}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:210`
+</ParamField>
+
+<ParamField path="auth_access_token" type="String" required>
+  The authentication access token. Used in the `${auth_access_token}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:211`
+</ParamField>
+
+<ParamField path="auth_xuid" type="String" required>
+  The Xbox User ID (XUID). Used in the `${auth_xuid}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:222`
+</ParamField>
+
+<ParamField path="user_type" type="String" required>
+  The type of user account (e.g., "msa" for Microsoft accounts). Used in the `${user_type}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:212`
+</ParamField>
+
+<ParamField path="clientid" type="String" required>
+  The OAuth client ID. Used in the `${clientid}` template variable.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:221`
+</ParamField>
+
+## Launcher Behavior
+
+<ParamField path="keep_launcher_open" type="bool" default="false">
+  Whether to keep the launcher window open after Minecraft starts.
+  
+  When set to `false`, the launcher window is hidden and the process exits when Minecraft closes.
+  When set to `true`, the launcher remains open and visible.
+  
+  **Source:** `src-tauri/src/app/options.rs:75`, `src-tauri/src/minecraft/launcher/mod.rs:237`
+</ParamField>
+
+<ParamField path="concurrent_downloads" type="u32" default="10">
+  Number of concurrent downloads allowed when fetching assets, libraries, and mods.
+  
+  Higher values can speed up the download process but may consume more bandwidth and system resources.
+  
+  **Source:** `src-tauri/src/app/options.rs:73`
+</ParamField>
+
+## LiquidBounce-Specific Parameters
+
+These system properties are automatically injected during launch:
+
+<ParamField path="-Dnet.ccbluex.liquidbounce.api.url" type="String">
+  The LiquidBounce API URL.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:167`
+</ParamField>
+
+<ParamField path="-Dnet.ccbluex.liquidbounce.api.secure" type="bool">
+  Whether the API connection uses HTTPS.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:168`
+</ParamField>
+
+<ParamField path="-Dnet.ccbluex.liquidbounce.api.token" type="String">
+  The session token for API authentication.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:169`
+</ParamField>
+
+<ParamField path="-Dnet.ccbluex.liquidbounce.account.*" type="String">
+  Premium account credentials (access_token, refresh_token, expires_at) are passed as system properties when available.
+  
+  **Source:** `src-tauri/src/minecraft/launcher/mod.rs:172-174`
+</ParamField>
+
+## Template Variables
+
+LiquidLauncher processes template variables in JVM and game arguments. The following variables are available:
+
+- `${auth_player_name}` - Player username
+- `${auth_uuid}` - Player UUID
+- `${auth_access_token}` - Access token
+- `${auth_xuid}` - Xbox User ID
+- `${user_type}` - User account type
+- `${clientid}` - OAuth client ID
+- `${version_name}` - Minecraft version ID
+- `${game_directory}` - Absolute path to game directory
+- `${assets_root}` - Absolute path to assets folder
+- `${assets_index_name}` - Asset index identifier
+- `${version_type}` - Version type (e.g., "release")
+- `${natives_directory}` - Absolute path to natives folder
+- `${launcher_name}` - Always "LiquidLauncher"
+- `${launcher_version}` - Current launcher version
+- `${classpath}` - Java classpath with all libraries
+- `${user_properties}` - Always `{}`
+
+**Source:** `src-tauri/src/minecraft/launcher/mod.rs:199-223`

@@ -1,0 +1,170 @@
+---
+title: Java Runtime
+description: How LiquidLauncher automatically detects, downloads, and configures Java runtimes for Minecraft
+---
+
+LiquidLauncher automatically manages Java runtimes to ensure Minecraft launches with the correct Java version. You can choose between automatic detection, manual distribution selection, or a custom Java path.
+
+## Java Distribution Selection
+
+The launcher supports three modes for Java runtime selection:
+
+<ParamField path="java_distribution" type="DistributionSelection" default="Automatic">
+  Controls which Java runtime is used to launch Minecraft.
+  
+  **Available options:**
+  - `Automatic` - Let the launcher choose based on the manifest (recommended)
+  - `Manual` - Select a specific distribution (Temurin, GraalVM, or Zulu)
+  - `Custom` - Provide a path to an existing Java installation
+  
+  **Source:** `src-tauri/src/app/options.rs:48-49`, `src-tauri/src/minecraft/java/distribution.rs:7-15`
+</ParamField>
+
+## Automatic Mode (Recommended)
+
+In automatic mode, LiquidLauncher uses the Java distribution specified in the launch manifest for the selected LiquidBounce build.
+
+```rust
+DistributionSelection::Automatic(_) => &manifest.build.jre_distribution
+```
+
+The launcher will:
+1. Check if the required Java version is already installed in `runtimes/` directory
+2. If not found, automatically download the correct version
+3. Extract and configure the runtime with proper permissions
+
+**Source:** `src-tauri/src/minecraft/launcher/jre.rs:20`
+
+## Supported Java Distributions
+
+### Adoptium Temurin (Default)
+
+<ParamField path="Temurin" type="JavaDistribution">
+  Eclipse Temurin (formerly AdoptOpenJDK) is the default distribution.
+  
+  **Supported versions:** 8, 11, 17, 21 (all LTS versions)
+  
+  **Download source:** Adoptium API (`api.adoptium.net`)
+  
+  **Why default?** Temurin supports all Java versions and has excellent compatibility.
+  
+  **Source:** `src-tauri/src/minecraft/java/distribution.rs:46-52`
+</ParamField>
+
+### GraalVM
+
+<ParamField path="GraalVM" type="JavaDistribution">
+  Oracle GraalVM offers high-performance Java execution with potential FPS improvements.
+  
+  **Supported versions:** 17+ only (Java 17, 21, and newer)
+  
+  **Download source:** Oracle download servers (`download.oracle.com`)
+  
+  **Limitations:** Does not support Java 8 or 11. Only use if the Minecraft version requires Java 17+.
+  
+  **Source:** `src-tauri/src/minecraft/java/distribution.rs:53-69`
+</ParamField>
+
+### Azul Zulu
+
+<ParamField path="Zulu" type="JavaDistribution">
+  Azul Zulu is a fully certified OpenJDK build.
+  
+  **Supported versions:** All LTS versions (8, 11, 17, 21)
+  
+  **Download source:** Azul API (`api.azul.com`)
+  
+  **Source:** `src-tauri/src/minecraft/java/distribution.rs:71-73`
+</ParamField>
+
+## Manual Distribution Selection
+
+You can manually select a Java distribution in the launcher settings:
+
+```json
+{
+  "javaDistribution": {
+    "type": "manual",
+    "value": "temurin"
+  }
+}
+```
+
+**Available values:** `"temurin"`, `"graalvm"`, `"zulu"`
+
+The launcher will verify that the selected distribution supports the required Java version before launching.
+
+**Source:** `src-tauri/src/minecraft/launcher/jre.rs:22`, `src-tauri/src/minecraft/launcher/jre.rs:25-29`
+
+## Custom Java Path
+
+If you have a Java installation you want to use, you can provide a custom path:
+
+```json
+{
+  "javaDistribution": {
+    "type": "custom",
+    "value": "/path/to/java/bin/java"
+  }
+}
+```
+
+<Warning>
+  When using a custom Java path, ensure the Java version matches the requirements of the Minecraft version you're launching. Version mismatches can cause crashes or launch failures.
+</Warning>
+
+**Source:** `src-tauri/src/minecraft/launcher/jre.rs:21`
+
+## Java Version Requirements
+
+Different Minecraft versions require different Java versions:
+
+- **Minecraft 1.16 and below:** Java 8
+- **Minecraft 1.17:** Java 16
+- **Minecraft 1.18 - 1.20.4:** Java 17
+- **Minecraft 1.20.5+:** Java 21
+
+The launcher automatically uses the correct version based on the launch manifest's `jre_version` field.
+
+## Automatic Download Process
+
+When a required Java runtime is not found:
+
+1. **Detection:** The launcher searches in `<data_dir>/runtimes/<distribution>_<version>/`
+2. **Download:** If not found, it downloads the appropriate archive from the distribution's API
+3. **Extraction:** The archive is extracted to the runtimes folder
+   - Windows: ZIP extraction
+   - Linux/macOS: TAR.GZ extraction
+4. **Binary Location:** The launcher locates the Java binary:
+   - Windows: `bin/javaw.exe`
+   - macOS: `Contents/Home/bin/java`
+   - Linux: `bin/java`
+5. **Permissions:** On Unix systems, execution permissions are set automatically
+
+**Source:** `src-tauri/src/minecraft/java/jre_downloader.rs:80-111`
+
+## Runtime Storage Location
+
+Java runtimes are stored in:
+
+```
+<data_directory>/runtimes/<distribution>_<version>/
+```
+
+For example:
+- `runtimes/temurin_17/`
+- `runtimes/graalvm_21/`
+- `runtimes/zulu_8/`
+
+**Source:** `src-tauri/src/minecraft/java/jre_downloader.rs:37-38`
+
+## Platform Support
+
+All distributions support:
+- **Windows:** x64, ARM64
+- **macOS:** x64 (Intel), ARM64 (Apple Silicon)
+- **Linux:** x64, ARM64, ARMv7
+
+The launcher automatically detects your platform and architecture to download the correct binary.
+
+**Source:** `src-tauri/src/minecraft/java/distribution.rs:42-43`

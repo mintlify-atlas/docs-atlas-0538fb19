@@ -1,0 +1,312 @@
+---
+title: Launching the Game
+description: Start Minecraft with LiquidBounce and understand the launch process
+icon: rocket
+---
+
+LiquidLauncher handles the complete process of launching Minecraft with LiquidBounce, including dependency resolution, mod loading, and game startup.
+
+## Quick Launch
+
+To launch the game:
+
+<Steps>
+  <Step title="Select Account">
+    Ensure you're logged in with either a Microsoft or offline account. See [Authentication](/guide/authentication) for details.
+  </Step>
+
+  <Step title="Choose Version">
+    Select your desired branch and build from the version selector. See [Version Management](/guide/version-management) for details.
+  </Step>
+
+  <Step title="Configure Options">
+    Adjust launch settings like memory allocation and JVM arguments if needed. See [Settings](/guide/settings) for details.
+  </Step>
+
+  <Step title="Click Launch">
+    Click the launch button to start the game. The launcher will begin the startup process.
+  </Step>
+</Steps>
+
+## Launch Process
+
+When you click launch, the `run_client` command initiates a complex startup sequence:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:260-267
+pub(crate) async fn run_client(
+    client: Client,
+    build_id: u32,
+    options: Options,
+    mods: Vec<LoaderMod>,
+    window: Window,
+    app_state: tauri::State<'_, AppState>,
+) -> Result<(), String>
+```
+
+### 1. Account Validation
+
+The launcher first validates your account and extracts authentication details:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:271-294
+let minecraft_account = options
+    .start_options
+    .minecraft_account
+    .ok_or("no account selected")?;
+
+let (account_name, uuid, token, user_type) = match minecraft_account {
+    MinecraftAccount::MsaAccount { msa: _, xbl: _, mca, profile, .. } => (
+        profile.name,
+        profile.id.to_string(),
+        mca.data.access_token,
+        "msa".to_string(),
+    ),
+    MinecraftAccount::LegacyMsaAccount { name, uuid, token, .. } => (
+        name, uuid.to_string(), token, "msa".to_string()
+    ),
+    MinecraftAccount::OfflineAccount { name, id, .. } => (
+        name, id.to_string(), "-".to_string(), "legacy".to_string()
+    )
+};
+```
+
+<Note>
+  Microsoft accounts provide a real access token, while offline accounts use a placeholder "-" token.
+</Note>
+
+### 2. Instance Check
+
+The launcher verifies no other instance is running:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:306-313
+if runner_instance
+    .lock()
+    .map_err(|e| format!("unable to lock runner instance: {:?}", e))?
+    .is_some()
+{
+    return Err("client is already running".to_string());
+}
+```
+
+<Warning>
+  Only one game instance can run at a time. Attempting to launch while another instance is active will fail.
+</Warning>
+
+### 3. Launch Manifest Fetch
+
+The launcher downloads the launch manifest for your selected build:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:315-321
+info!("Loading launch manifest...");
+let launch_manifest = client.fetch_launch_manifest(build_id).await.map_err(|e| {
+    format!(
+        "failed to fetch launch manifest of build {}: {:?}",
+        build_id, e
+    )
+})?;
+```
+
+The manifest contains:
+- Java version requirements
+- Library dependencies
+- Main class to launch
+- Required arguments
+- Asset information
+
+### 4. Start Parameters
+
+The launcher assembles all start parameters:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:333-353
+let parameters = StartParameter {
+    java_distribution: options.start_options.java_distribution,
+    jvm_args: options.start_options.jvm_args.unwrap_or_else(|| vec![]),
+    memory: options.start_options.memory,
+    custom_data_path: if !options.start_options.custom_data_path.is_empty() {
+        Some(options.start_options.custom_data_path)
+    } else {
+        None
+    },
+    auth_player_name: account_name,
+    auth_uuid: uuid,
+    auth_access_token: token,
+    auth_xuid: xuid,
+    clientid: auth::AZURE_CLIENT_ID.to_string(),
+    user_type,
+    keep_launcher_open: options.launcher_options.keep_launcher_open,
+    concurrent_downloads: options.launcher_options.concurrent_downloads,
+    client,
+    client_account,
+    skip_advertisement,
+};
+```
+
+### 5. Pre-launch
+
+The pre-launcher handles:
+- Downloading required libraries
+- Installing Java runtime if needed
+- Extracting native libraries
+- Copying mods to the instance
+- Verifying asset integrity
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:373-374
+if let Err(e) =
+    prelauncher::launch(launch_manifest, parameters, mods, launcher_data).await
+```
+
+Progress updates are emitted via the `progress-update` event:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:234-247
+fn handle_progress(
+    window: &ShareableWindow,
+    progress_update: ProgressUpdate,
+) -> anyhow::Result<()> {
+    window
+        .lock()
+        .map_err(|_| anyhow!("Window lock is poisoned"))?
+        .emit("progress-update", &progress_update)?;
+
+    if let ProgressUpdate::SetLabel(label) = progress_update {
+        handle_log(window, &label)?;
+    }
+    Ok(())
+}
+```
+
+### 6. Game Launch
+
+Once preparation completes, the game process starts:
+
+- The launcher hides itself if "keep launcher open" is disabled
+- Game stdout/stderr are captured and emitted as `process-output` events
+- The game runs as a separate process
+- When the game exits, a `client-exited` event is emitted
+
+## Launch Options
+
+Key options that affect launching:
+
+### Memory Allocation
+
+```rust
+// Source: src-tauri/src/app/options.rs:52-53
+memory: u64,  // In megabytes, default: 4096 MB
+```
+
+Controls the maximum heap size for the JVM. See [Settings](/guide/settings#memory-allocation) for configuration.
+
+### JVM Arguments
+
+```rust
+// Source: src-tauri/src/app/options.rs:50-51
+jvm_args: Option<Vec<String>>,
+```
+
+Custom JVM flags to pass to the Java process. See [Settings](/guide/settings#jvm-arguments).
+
+### Custom Data Path
+
+```rust
+// Source: src-tauri/src/app/options.rs:46-47
+custom_data_path: String,
+```
+
+Override the default game data directory. See [Settings](/guide/settings#custom-data-path).
+
+### Keep Launcher Open
+
+```rust
+// Source: src-tauri/src/app/options.rs:74-75
+keep_launcher_open: bool,
+```
+
+When disabled, the launcher window hides during gameplay and reappears on game exit.
+
+## Monitoring Launch Progress
+
+The launcher emits several events during launch:
+
+<CodeGroup>
+```javascript Progress Update
+// Emitted during download/preparation phases
+listen('progress-update', (event) => {
+  console.log(event.payload); // ProgressUpdate enum
+});
+```
+
+```javascript Process Output
+// Game stdout/stderr
+listen('process-output', (event) => {
+  console.log(event.payload); // Log line
+});
+```
+
+```javascript Client Exited
+// Game closed
+listen('client-exited', () => {
+  console.log('Game has exited');
+});
+```
+
+```javascript Client Error
+// Launch error occurred
+listen('client-error', () => {
+  console.log('Launch failed');
+});
+```
+</CodeGroup>
+
+## Terminating the Game
+
+To force-stop a running game instance:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:404-416
+pub(crate) async fn terminate(app_state: tauri::State<'_, AppState>) -> Result<(), String> {
+    let mut lck = app_state
+        .runner_instance
+        .lock()
+        .map_err(|e| format!("unable to lock runner instance: {:?}", e))?;
+
+    if let Some(inst) = lck.take() {
+        info!("Sending sigterm");
+        inst.terminator.send(()).unwrap();
+    }
+    Ok(())
+}
+```
+
+This sends a termination signal to the game process, allowing it to shut down gracefully.
+
+## Troubleshooting
+
+### "No account selected" Error
+
+Ensure you're logged in before launching. See [Authentication](/guide/authentication).
+
+### "Client is already running" Error
+
+Another instance is active. Close the running game or use the terminate command.
+
+### Launch Manifest Fetch Failed
+
+Check your internet connection and verify the selected build exists. Try switching to a different build.
+
+### Game Crashes on Startup
+
+- Check the `process-output` logs for error messages
+- Verify your Java installation is compatible
+- Try increasing memory allocation
+- Disable custom mods to isolate the issue
+- Check if your JVM arguments are valid
+
+### Launcher Doesn't Hide
+
+Ensure "Keep launcher running" is disabled in [Settings](/guide/settings).

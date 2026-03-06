@@ -1,0 +1,319 @@
+---
+title: Architecture
+description: Understanding LiquidLauncher's codebase structure and architecture
+---
+
+## Technology Stack
+
+LiquidLauncher is built using modern technologies for cross-platform desktop development:
+
+- **Backend**: Rust (Nightly) with Tauri framework
+- **Frontend**: Svelte 4 + Vite
+- **Package Manager**: Bun
+- **Build System**: Tauri CLI
+
+## Architecture Overview
+
+LiquidLauncher follows Tauri's architecture pattern with a clear separation between frontend and backend:
+
+```
+┌─────────────────────────────────────────────┐
+│           Frontend (Svelte)                 │
+│  - UI Components                            │
+│  - User interactions                        │
+│  - State management                         │
+└─────────────────┬───────────────────────────┘
+                  │
+         Tauri IPC (Commands/Events)
+                  │
+┌─────────────────▼───────────────────────────┐
+│           Backend (Rust)                    │
+│  - Minecraft launcher logic                 │
+│  - Authentication                           │
+│  - File system operations                   │
+│  - Java runtime management                  │
+└─────────────────────────────────────────────┘
+```
+
+## Project Structure
+
+### Root Directory
+
+```
+LiquidLauncher/
+├── src/                    # Svelte frontend source
+├── src-tauri/             # Rust backend source
+├── public/                # Static assets
+├── package.json           # Frontend dependencies
+├── vite.config.js         # Vite configuration
+└── rust-toolchain.toml    # Rust version specification
+```
+
+### Frontend Structure (`src/`)
+
+The frontend is built with Svelte and organized by features:
+
+```
+src/
+├── App.svelte            # Root component
+├── main.js               # Entry point
+├── app.css               # Global styles
+└── lib/                  # Reusable components
+    ├── Window.svelte     # Main window wrapper
+    ├── common/           # Shared UI components
+    ├── login/            # Authentication screens
+    ├── main/             # Main launcher interface
+    └── settings/         # Settings and configuration
+```
+
+**Key Frontend Technologies:**
+- **Svelte 4.2**: Reactive UI framework
+- **Vite 5.4**: Fast build tool and dev server
+- **@tauri-apps/api**: Frontend bindings for Tauri commands
+- **svelte-loading-spinners**: Loading indicators
+- **nouislider**: Range sliders for settings
+
+### Backend Structure (`src-tauri/src/`)
+
+The Rust backend is organized into logical modules:
+
+```
+src-tauri/src/
+├── main.rs               # Application entry point
+├── error.rs              # Error handling
+├── app/                  # Application core
+│   ├── gui/              # GUI-related commands
+│   │   └── commands/     # Tauri command handlers
+│   │       ├── auth.rs   # Authentication commands
+│   │       ├── client.rs # Client management
+│   │       ├── data.rs   # Data operations
+│   │       └── system.rs # System utilities
+│   ├── client_api.rs     # Client API interactions
+│   ├── options.rs        # Launcher options/settings
+│   └── webview.rs        # WebView management
+├── auth/                 # Authentication module
+│   └── mod.rs            # Auth implementations
+├── minecraft/            # Minecraft-specific logic
+│   ├── auth.rs           # Minecraft authentication
+│   ├── java/             # Java runtime management
+│   │   ├── distribution.rs
+│   │   ├── jre_downloader.rs
+│   │   └── runtime.rs
+│   ├── launcher/         # Game launching
+│   │   ├── assets.rs     # Asset management
+│   │   ├── client_jar.rs # JAR handling
+│   │   └── ...
+│   ├── prelauncher.rs    # Pre-launch tasks
+│   ├── progress.rs       # Progress tracking
+│   ├── version.rs        # Version management
+│   └── rule_interpreter.rs
+└── utils/                # Utility functions
+```
+
+## Core Modules
+
+### App Module (`app/`)
+
+The application core handles:
+
+- **GUI Commands**: Tauri command handlers that the frontend calls
+- **Client API**: Communication with LiquidBounce servers
+- **Options Management**: User settings and preferences
+- **WebView Control**: Window and UI management
+
+### Authentication Module (`auth/`)
+
+Handles user authentication:
+
+- Microsoft account authentication (OAuth2)
+- Account management and token refresh
+- Session persistence
+
+**Dependencies:**
+- `oauth2`: OAuth2 authentication flow
+- `azalea-auth`: Minecraft-specific authentication (custom fork)
+
+### Minecraft Module (`minecraft/`)
+
+Contains all Minecraft-related functionality:
+
+<AccordionGroup>
+  <Accordion title="Java Management" icon="coffee">
+    Handles Java runtime detection, download, and management:
+    
+    - `java/distribution.rs`: Java distribution detection
+    - `java/jre_downloader.rs`: Automatic JRE download
+    - `java/runtime.rs`: Runtime version management
+  </Accordion>
+
+  <Accordion title="Game Launching" icon="rocket">
+    Manages Minecraft game launching:
+    
+    - `launcher/assets.rs`: Asset downloading and verification
+    - `launcher/client_jar.rs`: Client JAR management
+    - `prelauncher.rs`: Pre-launch preparation
+    - `version.rs`: Version manifest parsing
+  </Accordion>
+
+  <Accordion title="Authentication" icon="key">
+    Minecraft-specific authentication:
+    
+    - `auth.rs`: Minecraft authentication flow
+    - Token validation and refresh
+  </Accordion>
+
+  <Accordion title="Progress Tracking" icon="chart-line">
+    - `progress.rs`: Download and launch progress events
+    - Real-time updates to frontend
+  </Accordion>
+</AccordionGroup>
+
+### Utils Module (`utils/`)
+
+Shared utility functions:
+
+- File system operations
+- Network utilities
+- Platform-specific helpers
+- Logging and error handling
+
+## Communication Layer
+
+### Tauri Commands
+
+The frontend communicates with the backend through Tauri commands:
+
+**Frontend (Svelte):**
+```javascript
+import { invoke } from '@tauri-apps/api';
+
+// Call a backend command
+const result = await invoke('launch_game', {
+  version: '1.20.1',
+  options: { /* ... */ }
+});
+```
+
+**Backend (Rust):**
+```rust
+#[tauri::command]
+async fn launch_game(version: String, options: LaunchOptions) -> Result<()> {
+    // Launch game logic
+    Ok(())
+}
+```
+
+Commands are registered in `src-tauri/src/main.rs`.
+
+### Events
+
+For real-time updates, the backend emits events to the frontend:
+
+**Backend (Rust):**
+```rust
+app.emit_all("download_progress", ProgressPayload {
+    current: 50,
+    total: 100,
+})?;
+```
+
+**Frontend (Svelte):**
+```javascript
+import { listen } from '@tauri-apps/api/event';
+
+listen('download_progress', (event) => {
+    console.log('Progress:', event.payload);
+});
+```
+
+## Key Dependencies
+
+### Backend Dependencies
+
+<CardGroup cols={2}>
+  <Card title="Tauri" icon="window">
+    Core framework for building desktop apps
+  </Card>
+  <Card title="Tokio" icon="bolt">
+    Async runtime for Rust
+  </Card>
+  <Card title="Reqwest" icon="download">
+    HTTP client for downloads
+  </Card>
+  <Card title="Serde" icon="code">
+    Serialization/deserialization
+  </Card>
+  <Card title="Tracing" icon="bug">
+    Logging and diagnostics
+  </Card>
+  <Card title="async_zip" icon="file-zipper">
+    ZIP archive handling
+  </Card>
+</CardGroup>
+
+### Frontend Dependencies
+
+- **@tauri-apps/api**: Tauri JavaScript API
+- **@tauri-apps/plugin-***: Official Tauri plugins
+  - `plugin-clipboard-manager`: Clipboard access
+  - `plugin-dialog`: Native dialogs
+  - `plugin-opener`: Open URLs/files
+  - `plugin-process`: Process management
+  - `plugin-updater`: Auto-update functionality
+
+## Data Flow Example
+
+Here's how launching Minecraft works:
+
+<Steps>
+  <Step title="User clicks Launch">
+    Frontend sends `launch_game` command via Tauri IPC
+  </Step>
+
+  <Step title="Backend receives command">
+    Command handler in `app/gui/commands/client.rs` processes request
+  </Step>
+
+  <Step title="Pre-launch preparation">
+    - `minecraft/prelauncher.rs` validates game files
+    - `minecraft/launcher/assets.rs` downloads missing assets
+    - `minecraft/java/runtime.rs` ensures Java is available
+  </Step>
+
+  <Step title="Progress updates">
+    Backend emits progress events to frontend for UI updates
+  </Step>
+
+  <Step title="Game launch">
+    Backend spawns Minecraft process with proper arguments
+  </Step>
+
+  <Step title="Frontend updates UI">
+    UI shows game is running and enables relevant controls
+  </Step>
+</Steps>
+
+## Build Configuration
+
+### Cargo.toml
+
+Defines Rust dependencies and build settings. Notable features:
+
+- **Release optimizations**: Strip symbols, LTO, single codegen unit
+- **Async runtime**: Tokio with full features
+- **Custom features**: `custom-protocol` for production builds
+
+### rust-toolchain.toml
+
+Specifies the exact Rust version: `nightly-2026-01-14`
+
+This ensures consistent builds across all development environments.
+
+## Next Steps
+
+Now that you understand the architecture:
+
+- Explore specific modules in the source code
+- Read the [Building](/development/building) guide to set up your environment
+- Check the [Contributing Overview](/development/overview) for guidelines
+- Start contributing to [open issues](https://github.com/CCBlueX/LiquidLauncher/issues)

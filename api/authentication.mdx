@@ -1,0 +1,261 @@
+---
+title: Authentication Commands
+description: Microsoft and offline authentication commands in LiquidLauncher
+---
+
+LiquidLauncher supports both Microsoft account authentication and offline mode. Authentication commands handle account login, token refresh, and logout operations.
+
+Source: `src-tauri/src/app/gui/commands/auth.rs`
+
+## login_microsoft
+
+Authenticate a user with Microsoft account using device code flow.
+
+```rust
+#[tauri::command]
+pub(crate) async fn login_microsoft(window: Window) -> Result<MinecraftAccount, String>
+```
+
+### Parameters
+
+<ParamField path="window" type="Window" required>
+  Tauri window handle for emitting authentication events
+</ParamField>
+
+### Response
+
+<ResponseField name="MinecraftAccount" type="object">
+  Microsoft-authenticated Minecraft account with tokens and profile
+  
+  - `MsaAccount` variant contains Microsoft, Xbox Live, and Minecraft tokens
+  - Includes player profile with username and UUID
+</ResponseField>
+
+### Events
+
+Emits `microsoft_code` event with the device code for user to enter at the authentication URL.
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+import { listen } from '@tauri-apps/api/event';
+
+// Listen for authentication code
+const unlisten = await listen('microsoft_code', (event) => {
+  console.log('Enter code:', event.payload);
+  // Display code to user
+});
+
+try {
+  const account = await invoke('login_microsoft');
+  console.log('Logged in as:', account.profile.name);
+} catch (error) {
+  console.error('Authentication failed:', error);
+} finally {
+  unlisten();
+}
+```
+
+## login_offline
+
+Create an offline mode account without Microsoft authentication.
+
+```rust
+#[tauri::command]
+pub(crate) async fn login_offline(username: &str) -> Result<MinecraftAccount, String>
+```
+
+### Parameters
+
+<ParamField path="username" type="string" required>
+  Username for the offline account
+</ParamField>
+
+### Response
+
+<ResponseField name="MinecraftAccount" type="object">
+  Offline Minecraft account
+  
+  - `OfflineAccount` variant with username and generated UUID
+  - No authentication tokens required
+</ResponseField>
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+const account = await invoke('login_offline', {
+  username: 'Player123'
+});
+```
+
+## client_account_authenticate
+
+Authenticate a LiquidBounce client account using OAuth.
+
+```rust
+#[tauri::command]
+pub(crate) async fn client_account_authenticate(client: Client) -> Result<ClientAccount, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance configured with session token
+</ParamField>
+
+### Response
+
+<ResponseField name="ClientAccount" type="object">
+  Authenticated client account with access token and user information
+  
+  - Contains OAuth access and refresh tokens
+  - Includes user information (nickname, user_id, premium status)
+</ResponseField>
+
+### Behavior
+
+Opens browser for OAuth authentication flow using `tauri-plugin-opener`.
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+const client = await invoke('setup_client', { 
+  sessionToken: 'your-token' 
+});
+
+const clientAccount = await invoke('client_account_authenticate', { 
+  client 
+});
+
+console.log('Premium:', clientAccount.user_information?.premium);
+```
+
+## client_account_update
+
+Renew client account tokens and update user information.
+
+```rust
+#[tauri::command]
+pub(crate) async fn client_account_update(
+  client: Client, 
+  account: ClientAccount
+) -> Result<ClientAccount, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance
+</ParamField>
+
+<ParamField path="account" type="ClientAccount" required>
+  Existing client account to update
+</ParamField>
+
+### Response
+
+<ResponseField name="ClientAccount" type="object">
+  Updated client account with refreshed tokens and user information
+</ResponseField>
+
+### Example
+
+```typescript
+const updatedAccount = await invoke('client_account_update', {
+  client,
+  account: existingAccount
+});
+```
+
+## refresh
+
+Refresh Microsoft account tokens.
+
+```rust
+#[tauri::command]
+pub(crate) async fn refresh(account_data: MinecraftAccount) -> Result<MinecraftAccount, String>
+```
+
+### Parameters
+
+<ParamField path="account_data" type="MinecraftAccount" required>
+  Existing Minecraft account with refresh token
+</ParamField>
+
+### Response
+
+<ResponseField name="MinecraftAccount" type="object">
+  Refreshed Minecraft account with new access tokens
+</ResponseField>
+
+### Example
+
+```typescript
+try {
+  const refreshedAccount = await invoke('refresh', {
+    accountData: currentAccount
+  });
+  console.log('Account refreshed:', refreshedAccount.profile.name);
+} catch (error) {
+  console.error('Token refresh failed:', error);
+  // Re-authenticate user
+}
+```
+
+## logout
+
+Logout from Microsoft account and revoke tokens.
+
+```rust
+#[tauri::command]
+pub(crate) async fn logout(account_data: MinecraftAccount) -> Result<(), String>
+```
+
+### Parameters
+
+<ParamField path="account_data" type="MinecraftAccount" required>
+  Minecraft account to logout
+</ParamField>
+
+### Response
+
+<ResponseField name="void" type="void">
+  Returns empty result on success
+</ResponseField>
+
+### Example
+
+```typescript
+await invoke('logout', { accountData: currentAccount });
+console.log('Logged out successfully');
+```
+
+## Account Types
+
+LiquidLauncher supports three account types:
+
+### MsaAccount
+
+Full Microsoft authentication with Xbox Live and Minecraft profile:
+- MSA tokens (Microsoft Account)
+- XBL tokens (Xbox Live)
+- MCA tokens (Minecraft)
+- Player profile (username, UUID, skin)
+
+### LegacyMsaAccount
+
+Legacy Microsoft account format:
+- Username, UUID, and token
+- Maintained for backward compatibility
+
+### OfflineAccount
+
+Offline mode without authentication:
+- Username and generated UUID
+- No online features
+- Local gameplay only

@@ -1,0 +1,341 @@
+---
+title: Launcher Commands
+description: Commands for launching and controlling the Minecraft client
+---
+
+Launcher commands handle the core functionality of launching Minecraft with LiquidBounce and managing the running client process.
+
+Source: `src-tauri/src/app/gui/commands/client.rs` (run_client, terminate) and `src-tauri/src/minecraft/launcher/mod.rs`
+
+## run_client
+
+Launch the Minecraft client with LiquidBounce.
+
+```rust
+#[tauri::command]
+pub(crate) async fn run_client(
+    client: Client,
+    build_id: u32,
+    options: Options,
+    mods: Vec<LoaderMod>,
+    window: Window,
+    app_state: tauri::State<'_, AppState>,
+) -> Result<(), String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance for fetching launch manifest and resources
+</ParamField>
+
+<ParamField path="build_id" type="number" required>
+  Build ID to launch
+</ParamField>
+
+<ParamField path="options" type="Options" required>
+  Launch options including:
+  - `start_options` - Account, memory, JVM args, custom data path
+  - `premium_options` - Client account, skip advertisement
+  - `launcher_options` - Keep launcher open, concurrent downloads
+</ParamField>
+
+<ParamField path="mods" type="LoaderMod[]" required>
+  Array of mods to load with the client
+</ParamField>
+
+<ParamField path="window" type="Window" required>
+  Tauri window handle for emitting events
+</ParamField>
+
+<ParamField path="app_state" type="AppState" required>
+  Application state containing runner instance
+</ParamField>
+
+### Response
+
+<ResponseField name="void" type="void">
+  Returns empty result on success. The client runs in a background thread.
+</ResponseField>
+
+### Events
+
+Emits several events during launch and runtime:
+
+- `process-output` - Stdout/stderr from Minecraft client
+- `progress-update` - Launch progress updates (downloading, extracting, etc.)
+- `client-error` - Error occurred during launch or runtime
+- `client-exited` - Client process exited
+
+### Launch Process
+
+The command performs these steps:
+
+1. **Validation** - Checks no client is already running
+2. **Fetch Manifest** - Downloads launch manifest for the build
+3. **Setup JRE** - Downloads and installs Java runtime if needed
+4. **Setup Client JAR** - Downloads Minecraft client JAR
+5. **Setup Libraries** - Downloads required libraries
+6. **Setup Assets** - Downloads game assets (sounds, textures, etc.)
+7. **Setup Mods** - Downloads and installs mods
+8. **Launch** - Executes Java with constructed command line arguments
+9. **Monitor** - Handles stdout/stderr and waits for exit
+
+### Start Parameters
+
+The `Options` object contains:
+
+```typescript
+interface Options {
+  start_options: {
+    minecraft_account: MinecraftAccount;  // Required
+    java_distribution: string;             // Java version selection
+    jvm_args?: string[];                   // Custom JVM arguments
+    memory: number;                        // Memory allocation in MB
+    custom_data_path: string;              // Custom data directory
+  };
+  premium_options: {
+    account?: ClientAccount;               // LiquidBounce account
+    skip_advertisement: boolean;           // Skip ads (premium only)
+  };
+  launcher_options: {
+    keep_launcher_open: boolean;           // Keep launcher visible
+    concurrent_downloads: number;          // Download parallelism
+  };
+}
+```
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+import { listen } from '@tauri-apps/api/event';
+
+// Listen for launch events
+const unlistenProgress = await listen('progress-update', (event) => {
+  console.log('Progress:', event.payload);
+});
+
+const unlistenOutput = await listen('process-output', (event) => {
+  console.log('Output:', event.payload);
+});
+
+const unlistenError = await listen('client-error', () => {
+  console.error('Client error occurred');
+});
+
+const unlistenExit = await listen('client-exited', () => {
+  console.log('Client exited');
+  unlistenProgress();
+  unlistenOutput();
+  unlistenError();
+  unlistenExit();
+});
+
+// Launch client
+await invoke('run_client', {
+  client,
+  buildId: 12345,
+  options: {
+    start_options: {
+      minecraft_account: currentAccount,
+      java_distribution: 'auto',
+      memory: 4096,
+      custom_data_path: '',
+      jvm_args: ['-XX:+UseG1GC']
+    },
+    premium_options: {
+      account: clientAccount,
+      skip_advertisement: true
+    },
+    launcher_options: {
+      keep_launcher_open: false,
+      concurrent_downloads: 8
+    }
+  },
+  mods: selectedMods
+});
+```
+
+### Progress Updates
+
+Progress updates follow this pattern:
+
+```typescript
+type ProgressUpdate = 
+  | { type: 'SetLabel', label: string }
+  | { type: 'SetProgress', current: number, total: number }
+  | { type: 'SetToMax' };
+```
+
+Typical labels during launch:
+- "Setting up..."
+- "Downloading Java runtime..."
+- "Downloading client..."
+- "Downloading libraries..."
+- "Downloading assets..."
+- "Downloading mods..."
+- "Launching..."
+- "Running..."
+
+### Error Handling
+
+```typescript
+try {
+  await invoke('run_client', { /* ... */ });
+} catch (error) {
+  if (error === 'client is already running') {
+    console.error('Cannot launch: client already running');
+  } else if (error.includes('failed to fetch launch manifest')) {
+    console.error('Invalid build ID or network error');
+  } else {
+    console.error('Launch failed:', error);
+  }
+}
+```
+
+### Process Output
+
+The command captures all stdout and stderr from the Minecraft process:
+
+```typescript
+await listen('process-output', (event) => {
+  const line = event.payload as string;
+  
+  // Parse Minecraft logs
+  if (line.includes('[INFO]')) {
+    console.log('Info:', line);
+  } else if (line.includes('[ERROR]')) {
+    console.error('Error:', line);
+  }
+});
+```
+
+### Window Management
+
+If `keep_launcher_open` is `false`:
+- Launcher window is hidden when client starts
+- Launcher window is shown if client launch fails
+- Launcher process exits when client exits
+
+If `keep_launcher_open` is `true`:
+- Launcher window remains visible
+- User can monitor client output
+- Launcher process continues after client exits
+
+## terminate
+
+Terminate the running Minecraft client.
+
+```rust
+#[tauri::command]
+pub(crate) async fn terminate(app_state: tauri::State<'_, AppState>) -> Result<(), String>
+```
+
+### Parameters
+
+<ParamField path="app_state" type="AppState" required>
+  Application state containing runner instance
+</ParamField>
+
+### Response
+
+<ResponseField name="void" type="void">
+  Returns empty result on success
+</ResponseField>
+
+### Behavior
+
+- Sends SIGTERM to the running client process
+- Gracefully shuts down the client
+- Cleans up runner instance
+- Emits `client-exited` event
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+// Terminate running client
+await invoke('terminate');
+console.log('Client terminated');
+```
+
+### Safe Termination
+
+The terminate command:
+- Does nothing if no client is running
+- Sends SIGTERM for graceful shutdown
+- Waits for process cleanup
+- Updates application state
+
+## Launch Manifest
+
+The launch manifest defines everything needed to launch the client:
+
+```rust
+pub struct LaunchManifest {
+    pub build: Build,
+    pub subsystem: LoaderSubsystem,
+    pub mods: Vec<LoaderMod>,
+    pub repositories: BTreeMap<String, String>,
+}
+```
+
+- `build` - Build information (version, commit, etc.)
+- `subsystem` - Mod loader (Fabric or Forge) with manifest URL
+- `mods` - Required and optional mods
+- `repositories` - Maven repositories for downloading libraries
+
+## Start Parameter Structure
+
+The internal `StartParameter` struct contains:
+
+```rust
+pub struct StartParameter {
+    pub java_distribution: DistributionSelection,
+    pub jvm_args: Vec<String>,
+    pub memory: u64,
+    pub custom_data_path: Option<String>,
+    pub auth_player_name: String,
+    pub auth_uuid: String,
+    pub auth_access_token: String,
+    pub auth_xuid: String,
+    pub clientid: String,
+    pub user_type: String,
+    pub keep_launcher_open: bool,
+    pub concurrent_downloads: u32,
+    pub client: Client,
+    pub client_account: Option<ClientAccount>,
+    pub skip_advertisement: bool,
+}
+```
+
+This structure is populated from the `Options` parameter and passed through the launch pipeline.
+
+## Command Line Arguments
+
+The launcher constructs Java command line arguments from:
+
+1. **JVM Arguments** - Memory settings, GC options, system properties
+2. **Launcher Properties** - API URL, tokens, account information
+3. **Main Class** - Entry point from version profile
+4. **Game Arguments** - Minecraft-specific arguments (username, UUID, directories)
+
+Example constructed command:
+
+```bash
+java \
+  -Xmx4096M -Xms512M \
+  -XX:+UseG1GC \
+  -Dnet.ccbluex.liquidbounce.api.url=https://api.liquidbounce.net \
+  -Dnet.ccbluex.liquidbounce.api.token=<token> \
+  -cp <classpath> \
+  net.minecraft.client.main.Main \
+  --username Player \
+  --uuid <uuid> \
+  --accessToken <token> \
+  --version 1.20.1 \
+  --gameDir <path> \
+  --assetsDir <path>
+```

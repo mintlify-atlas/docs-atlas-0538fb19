@@ -1,0 +1,196 @@
+---
+title: Building from Source
+description: Instructions for compiling LiquidLauncher on your local machine
+---
+
+## Prerequisites
+
+Before building LiquidLauncher, ensure you have the following tools installed:
+
+### Required Tools
+
+<AccordionGroup>
+  <Accordion title="Rust" icon="rust">
+    LiquidLauncher uses Rust nightly. Install Rust from [rust-lang.org](https://www.rust-lang.org/learn/get-started).
+    
+    The project uses Rust nightly version `nightly-2026-01-14` (specified in `rust-toolchain.toml`).
+  </Accordion>
+
+  <Accordion title="Node.js" icon="node">
+    Node.js is required for the frontend build process. Download from [nodejs.org](https://nodejs.org/).
+    
+    Recommended: Node.js 18 or higher
+  </Accordion>
+
+  <Accordion title="Bun" icon="rabbit">
+    LiquidLauncher uses Bun as its package manager and build tool. Install from [bun.sh](https://bun.sh/).
+    
+    ```bash
+    curl -fsSL https://bun.sh/install | bash
+    ```
+  </Accordion>
+
+  <Accordion title="Tauri Prerequisites" icon="window">
+    Tauri has platform-specific dependencies:
+    
+    - **Linux**: `webkit2gtk`, `build-essential`, `curl`, `wget`, `file`, `libssl-dev`, `libgtk-3-dev`, `librsvg2-dev`
+    - **macOS**: Xcode Command Line Tools
+    - **Windows**: Microsoft Visual Studio C++ Build Tools
+    
+    See [Tauri prerequisites](https://tauri.app/v2/guides/prerequisites/) for detailed instructions.
+  </Accordion>
+</AccordionGroup>
+
+## Building LiquidLauncher
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the repository with submodules:
+    
+    ```bash
+    git clone --recurse-submodules https://github.com/CCBlueX/LiquidLauncher
+    ```
+    
+    <Warning>
+      The `--recurse-submodules` flag is **required** because LiquidLauncher uses Git submodules for some dependencies.
+    </Warning>
+  </Step>
+
+  <Step title="Navigate to the repository">
+    Change to the project directory:
+    
+    ```bash
+    cd LiquidLauncher
+    ```
+  </Step>
+
+  <Step title="Install dependencies and build">
+    Install Node.js dependencies and build the frontend:
+    
+    ```bash
+    bun install && bun run build
+    ```
+    
+    This will:
+    - Install all Node.js dependencies from `package.json`
+    - Build the Svelte frontend using Vite
+  </Step>
+
+  <Step title="Run or build the launcher">
+    Choose one of the following:
+    
+    **Development mode** (with hot-reload):
+    ```bash
+    bun run tauri dev
+    ```
+    
+    **Production build**:
+    ```bash
+    bun run tauri build
+    ```
+    
+    The production build will create installers in `src-tauri/target/release/bundle/`
+  </Step>
+</Steps>
+
+## Platform-Specific Setup
+
+<CodeGroup>
+```bash Linux (Debian/Ubuntu)
+# Install system dependencies
+sudo apt update
+sudo apt install -y \  
+  libwebkit2gtk-4.0-dev \  
+  build-essential \  
+  curl \  
+  wget \  
+  file \  
+  libssl-dev \  
+  libgtk-3-dev \  
+  librsvg2-dev \  
+  libayatana-appindicator3-dev
+
+# Install Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# Install Bun
+curl -fsSL https://bun.sh/install | bash
+
+# Clone and build
+git clone --recurse-submodules https://github.com/CCBlueX/LiquidLauncher
+cd LiquidLauncher
+bun install && bun run build
+bun run tauri dev
+```
+
+```bash macOS
+# Install Xcode Command Line Tools
+xcode-select --install
+
+# Install Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# Install Bun
+curl -fsSL https://bun.sh/install | bash
+
+# Clone and build
+git clone --recurse-submodules https://github.com/CCBlueX/LiquidLauncher
+cd LiquidLauncher
+bun install && bun run build
+bun run tauri dev
+```
+
+```powershell Windows
+# Install Rust from https://rustup.rs/
+# Install Visual Studio C++ Build Tools
+# Install Bun from https://bun.sh/
+
+# Clone and build
+git clone --recurse-submodules https://github.com/CCBlueX/LiquidLauncher
+cd LiquidLauncher
+bun install
+bun run build
+bun run tauri dev
+```
+</CodeGroup>
+
+## Build Output
+
+After running `bun run tauri build`, you'll find the installers in:
+
+- **Linux**: `src-tauri/target/release/bundle/appimage/`, `src-tauri/target/release/bundle/deb/`
+- **macOS**: `src-tauri/target/release/bundle/dmg/`, `src-tauri/target/release/bundle/macos/`
+- **Windows**: `src-tauri/target/release/bundle/msi/`, `src-tauri/target/release/bundle/nsis/`
+
+## Troubleshooting
+
+### Submodules Not Initialized
+
+If you forgot to use `--recurse-submodules` when cloning:
+
+```bash
+git submodule update --init --recursive
+```
+
+### Rust Version Issues
+
+The project requires Rust nightly. If you encounter version issues:
+
+```bash
+rustup install nightly-2026-01-14
+rustup default nightly-2026-01-14
+```
+
+### Build Failures
+
+- Ensure all prerequisites are installed
+- Try cleaning the build cache: `cargo clean`
+- Remove `node_modules` and reinstall: `rm -rf node_modules && bun install`
+
+## Next Steps
+
+Once you've successfully built LiquidLauncher:
+
+- Learn about the [Architecture](/development/architecture)
+- Read the [Contributing Overview](/development/overview)
+- Check out [open issues](https://github.com/CCBlueX/LiquidLauncher/issues) to start contributing

@@ -1,0 +1,406 @@
+---
+title: Logs and Debugging
+description: Understanding LiquidLauncher logs for troubleshooting and debugging
+---
+
+LiquidLauncher maintains detailed log files to help diagnose issues. This page explains where to find logs, how to read them, and what information to include when reporting problems.
+
+## Log File Locations
+
+Log files are stored in the launcher's data directory, which varies by operating system:
+
+### Windows
+```
+%APPDATA%\CCBlueX\LiquidLauncher\data\logs\
+```
+
+Full path example:
+```
+C:\Users\YourUsername\AppData\Roaming\CCBlueX\LiquidLauncher\data\logs\
+```
+
+### macOS
+```
+~/Library/Application Support/CCBlueX/LiquidLauncher/data/logs/
+```
+
+Full path example:
+```
+/Users/YourUsername/Library/Application Support/CCBlueX/LiquidLauncher/data/logs/
+```
+
+### Linux
+```
+~/.local/share/CCBlueX/LiquidLauncher/data/logs/
+```
+
+Full path example:
+```
+/home/yourusername/.local/share/CCBlueX/LiquidLauncher/data/logs/
+```
+
+<Note>
+  To quickly access the logs folder:
+  1. Open the launcher
+  2. Look for a "Open logs folder" or "Settings" option
+  3. Or manually navigate using the paths above
+</Note>
+
+## Log File Format
+
+LiquidLauncher uses a **daily rolling log** system:
+
+- **File naming**: `launcher.log.YYYY-MM-DD`
+  - Example: `launcher.log.2026-03-06`
+- **Current log**: `launcher.log` (today's log)
+- **Retention**: Logs older than **7 days** are automatically deleted
+- **Format**: Plain text with timestamps and log levels
+
+<Warning>
+  Logs are automatically cleaned after 7 days. If you need to preserve logs for debugging, copy them to another location before they are deleted.
+</Warning>
+
+## Understanding Log Entries
+
+Each log entry follows this format:
+
+```
+2026-03-06T10:30:45.123Z [LEVEL] target_module: Log message
+```
+
+### Log Levels
+
+LiquidLauncher uses standard logging levels:
+
+| Level | Description | When Used |
+|-------|-------------|----------|
+| `ERROR` | Critical errors that prevent operation | Authentication failures, missing files, launch failures |
+| `WARN` | Warnings that don't stop execution | Failed log cleanup, deprecated features |
+| `INFO` | Important informational messages | Startup info, version info, major operations |
+| `DEBUG` | Detailed diagnostic information | File paths, OAuth tokens (redacted), detailed progress |
+| `TRACE` | Very detailed diagnostic information | Not typically used in release builds |
+
+### Example Log Output
+
+Here's what a typical launcher startup looks like in the logs:
+
+```log
+2026-03-06T10:30:45.123Z [INFO] liquidlauncher: Starting LiquidLauncher v1.2.3
+2026-03-06T10:30:45.124Z [INFO] liquidlauncher: OS: linux x64 5.15.0-58-generic
+2026-03-06T10:30:45.125Z [INFO] liquidlauncher: Creating application directory
+2026-03-06T10:30:45.126Z [DEBUG] liquidlauncher: Application directory: "/home/user/.local/share/CCBlueX/LiquidLauncher/data"
+2026-03-06T10:30:45.127Z [DEBUG] liquidlauncher: Config directory: "/home/user/.config/CCBlueX/LiquidLauncher"
+2026-03-06T10:30:45.128Z [INFO] liquidlauncher: Starting GUI using Tauri framework 1.5.0
+```
+
+## Log Configuration
+
+The launcher's logging system is configured in the main startup code:
+
+### Current Configuration
+
+- **Console output**: Enabled with ANSI colors
+- **File output**: Daily rolling files without ANSI codes
+- **Default level**: `debug` for the `liquidlauncher` module
+- **Dual output**: Logs are written to both stdout and files simultaneously
+
+### Environment Variable Override
+
+You can change the log level using the `RUST_LOG` environment variable:
+
+**Windows (Command Prompt)**:
+```cmd
+set RUST_LOG=liquidlauncher=trace
+LiquidLauncher.exe
+```
+
+**Windows (PowerShell)**:
+```powershell
+$env:RUST_LOG="liquidlauncher=trace"
+.\LiquidLauncher.exe
+```
+
+**macOS/Linux**:
+```bash
+RUST_LOG=liquidlauncher=trace ./LiquidLauncher
+```
+
+<Note>
+  Setting `RUST_LOG=liquidlauncher=trace` will produce very verbose logs. This is useful for debugging but not recommended for normal use.
+</Note>
+
+## What to Look For
+
+When troubleshooting, search for these key patterns in your logs:
+
+### System Information
+
+The first few log lines contain crucial system information:
+
+```log
+Starting LiquidLauncher v[VERSION]
+OS: [OPERATING_SYSTEM] [ARCHITECTURE] [OS_VERSION]
+```
+
+This tells you:
+- Launcher version
+- Operating system (windows/linux/osx)
+- Architecture (x86, x64, arm, aarch64)
+- OS version
+
+### Error Messages
+
+Search for lines containing `[ERROR]`:
+
+```bash
+# Linux/macOS
+grep ERROR launcher.log
+
+# Windows (PowerShell)
+Select-String -Path launcher.log -Pattern "ERROR"
+```
+
+Common error patterns:
+- `Failed to clear log folder`: Usually not critical
+- `Your client account session has expired`: Need to re-authenticate
+- `Java binary not found`: Java runtime not installed/corrupted
+- `Failed to download file`: Network connectivity issues
+- `Invalid version profile`: Corrupted version manifest
+
+### Authentication Flow
+
+OAuth authentication generates debug-level logs:
+
+```log
+[DEBUG] OAuth returned the following code:
+[DEBUG] OAuth returned the following state:
+[DEBUG] OAuth returned the following token:
+```
+
+<Warning>
+  Never share complete logs publicly without redacting sensitive information. While the launcher tries to avoid logging secrets, OAuth tokens and access tokens may appear in debug logs.
+</Warning>
+
+### Launch Sequence
+
+A successful launch logs these stages:
+
+1. **Setting up**: Initial preparations
+2. **Java detection**: Finding/downloading Java runtime
+3. **Client JAR**: Downloading game client
+4. **Libraries**: Downloading required libraries
+5. **Assets**: Downloading game assets
+6. **Launching**: Starting the game process
+7. **Running**: Game is active
+
+If launch fails, the logs will show which stage failed.
+
+### Download Progress
+
+The launcher logs download operations:
+
+```log
+[INFO] Downloading: https://...
+[DEBUG] Download completed: [SIZE] bytes
+```
+
+Persistent download failures indicate network issues.
+
+## Reading Log Files
+
+### Using a Text Editor
+
+Log files are plain text and can be opened with any text editor:
+
+- **Windows**: Notepad, Notepad++, VS Code
+- **macOS**: TextEdit, VS Code, Sublime Text
+- **Linux**: nano, vim, gedit, VS Code
+
+### Command Line Tools
+
+**View the most recent log**:
+
+```bash
+# Linux/macOS
+tail -f ~/.local/share/CCBlueX/LiquidLauncher/data/logs/launcher.log
+
+# Windows (PowerShell)
+Get-Content "$env:APPDATA\CCBlueX\LiquidLauncher\data\logs\launcher.log" -Wait -Tail 50
+```
+
+**Search for errors**:
+
+```bash
+# Linux/macOS
+grep -i error ~/.local/share/CCBlueX/LiquidLauncher/data/logs/launcher.log
+
+# Windows (PowerShell)
+Select-String -Path "$env:APPDATA\CCBlueX\LiquidLauncher\data\logs\launcher.log" -Pattern "error" -CaseSensitive:$false
+```
+
+**View last 100 lines**:
+
+```bash
+# Linux/macOS
+tail -n 100 ~/.local/share/CCBlueX/LiquidLauncher/data/logs/launcher.log
+
+# Windows (PowerShell)
+Get-Content "$env:APPDATA\CCBlueX\LiquidLauncher\data\logs\launcher.log" -Tail 100
+```
+
+## Reporting Issues with Logs
+
+When reporting issues on GitHub or asking for help, always include:
+
+### Essential Information
+
+1. **System Information**:
+   - Operating system and version
+   - Launcher version (from first log line)
+   - Architecture (x86/x64/arm/aarch64)
+
+2. **Complete Log File**:
+   - Attach the entire current log file (`launcher.log`)
+   - If the issue occurred yesterday, include that day's log too
+   - Use GitHub's file attachment feature or a pastebin service
+
+3. **Steps to Reproduce**:
+   - What were you trying to do?
+   - What actually happened?
+   - Can you reproduce the issue consistently?
+
+### Redacting Sensitive Information
+
+Before sharing logs, check for:
+
+- **Access tokens**: Look for long strings of random characters
+- **OAuth codes**: May appear in debug logs
+- **User paths**: Replace your username with `<username>` if privacy is a concern
+- **Session tokens**: Replace with `[REDACTED]`
+
+<Warning>
+  If logs contain your access token or refresh token, consider regenerating your session after sharing logs. You can do this by logging out and logging back in.
+</Warning>
+
+### GitHub Issue Template
+
+When creating a new issue:
+
+```markdown
+## Environment
+- OS: [e.g., Windows 11, macOS 13.0, Ubuntu 22.04]
+- Launcher Version: [from logs]
+- Architecture: [e.g., x64]
+
+## Description
+[Clear description of the problem]
+
+## Steps to Reproduce
+1. [First step]
+2. [Second step]
+3. [And so on...]
+
+## Expected Behavior
+[What you expected to happen]
+
+## Actual Behavior
+[What actually happened]
+
+## Logs
+[Attach launcher.log file or paste relevant sections]
+
+## Additional Context
+[Any other information that might be helpful]
+```
+
+## Log Cleanup
+
+Logs are automatically managed:
+
+- **Automatic cleanup**: Files older than 7 days are deleted on startup
+- **Manual cleanup**: Safe to delete old log files manually if needed
+- **Disk space**: Each log file is typically 1-5 MB
+
+### Manual Cleanup
+
+If you need to free up space:
+
+**Windows (PowerShell)**:
+```powershell
+Remove-Item "$env:APPDATA\CCBlueX\LiquidLauncher\data\logs\*.log.*" -Force
+```
+
+**macOS/Linux**:
+```bash
+rm ~/.local/share/CCBlueX/LiquidLauncher/data/logs/launcher.log.*
+```
+
+<Note>
+  Don't delete the current `launcher.log` file while the launcher is running. Only delete old dated log files.
+</Note>
+
+## Advanced Debugging
+
+For developers and advanced users:
+
+### Enabling Trace Logs
+
+Set the environment variable for maximum verbosity:
+
+```bash
+RUST_LOG=liquidlauncher=trace,tauri=debug
+```
+
+### Filtering Specific Modules
+
+Log specific modules only:
+
+```bash
+RUST_LOG=liquidlauncher::auth=debug,liquidlauncher::minecraft=trace
+```
+
+### Running from Terminal
+
+For real-time log viewing:
+
+**Windows**:
+```cmd
+cd "C:\Program Files\LiquidLauncher"
+LiquidLauncher.exe
+```
+
+**macOS**:
+```bash
+/Applications/LiquidLauncher.app/Contents/MacOS/LiquidLauncher
+```
+
+**Linux**:
+```bash
+./LiquidLauncher.AppImage
+```
+
+This will show console output in real-time, in addition to file logging.
+
+## Common Log Messages Explained
+
+| Log Message | Meaning | Action Needed |
+|-------------|---------|---------------|
+| `Failed to clear log folder` | Couldn't delete old logs | Usually harmless; check folder permissions |
+| `Unable to set a global subscriber` | Logging initialization failed | Critical error; restart launcher |
+| `Creating application directory` | Setting up data folders | Normal startup process |
+| `Starting GUI using Tauri framework` | UI is initializing | Normal startup process |
+| `Launcher exited` | Clean shutdown | Normal exit |
+| `Failed to bind to a random port` | OAuth redirect server failed | Check if ports are available |
+| `Missing code in the response` | OAuth callback failed | Re-attempt authentication |
+| `Failed to download file` | Network error | Check internet connection; try VPN |
+| `Determined OS to be [OS] [VERSION]` | System detection | Normal launch sequence |
+
+## Related Resources
+
+- [Common Issues](/troubleshooting/common-issues) - Solutions to frequent problems
+- [GitHub Issues](https://github.com/CCBlueX/LiquidLauncher/issues) - Report bugs and search existing issues
+- [Source Code](https://github.com/CCBlueX/LiquidLauncher) - View the implementation details
+
+<Note>
+  If you're experiencing issues, checking the logs is always the first step. The logs contain detailed information about what the launcher is doing and where things might be going wrong.
+</Note>

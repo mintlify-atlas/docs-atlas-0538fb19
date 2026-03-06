@@ -1,0 +1,379 @@
+---
+title: Mods
+description: Install and manage custom mods with LiquidBounce
+icon: puzzle-piece
+---
+
+LiquidLauncher supports loading custom mods alongside LiquidBounce, allowing you to extend functionality and add features.
+
+## Custom Mod System
+
+Mods are stored per-branch and per-Minecraft-version in the launcher's data directory:
+
+```
+data/custom_mods/{branch}-{mc_version}/
+```
+
+For example:
+- `nextgen-1.20.1/` for nextgen branch on Minecraft 1.20.1
+- `legacy-1.8.9/` for legacy branch on Minecraft 1.8.9
+
+<Note>
+  Each branch/version combination has its own mod folder, so mods don't conflict when switching versions.
+</Note>
+
+## Installing Custom Mods
+
+Add a custom mod to a specific branch and Minecraft version:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:154-178
+pub(crate) async fn install_custom_mod(
+    branch: &str,
+    mc_version: &str,
+    path: PathBuf,
+) -> Result<(), String> {
+    let data = LAUNCHER_DIRECTORY.data_dir();
+    let mod_cache_path = data
+        .join("custom_mods")
+        .join(format!("{}-{}", branch, mc_version));
+
+    if !mod_cache_path.exists() {
+        fs::create_dir_all(&mod_cache_path).await.unwrap();
+    }
+
+    if let Some(file_name) = path.file_name() {
+        let dest_path = mod_cache_path.join(file_name.to_str().unwrap());
+
+        fs::copy(path, dest_path)
+            .await
+            .map_err(|e| format!("unable to copy custom mod: {:?}", e))?;
+        return Ok(());
+    }
+
+    Err("unable to copy custom mod: invalid path".to_string())
+}
+```
+
+<Steps>
+  <Step title="Select Mod File">
+    Choose a `.jar` file from your file system. This should be a Fabric or Forge mod compatible with your Minecraft version.
+  </Step>
+
+  <Step title="Install to Branch">
+    Call `install_custom_mod` with your target branch, Minecraft version, and file path:
+
+    ```javascript
+    import { invoke } from '@tauri-apps/api/core';
+
+    await invoke('install_custom_mod', {
+      branch: 'nextgen',
+      mcVersion: '1.20.1',
+      path: '/path/to/mod.jar'
+    });
+    ```
+  </Step>
+
+  <Step title="Mod Copied">
+    The launcher copies the mod file to the appropriate directory. The mod will be loaded on next launch.
+  </Step>
+</Steps>
+
+<Warning>
+  Only install mods from trusted sources. Malicious mods can compromise your system or account.
+</Warning>
+
+## Getting Custom Mods
+
+Retrieve all custom mods for a specific branch and version:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:108-151
+pub(crate) async fn get_custom_mods(
+    branch: &str,
+    mc_version: &str,
+) -> Result<Vec<LoaderMod>, String> {
+    let data = LAUNCHER_DIRECTORY.data_dir();
+    let mod_cache_path = data
+        .join("custom_mods")
+        .join(format!("{}-{}", branch, mc_version));
+
+    if !mod_cache_path.exists() {
+        return Ok(vec![]);
+    }
+
+    let mut mods = vec![];
+    let mut mods_read = fs::read_dir(&mod_cache_path)
+        .await
+        .map_err(|e| format!("unable to read custom mods: {:?}", e))?;
+
+    while let Some(entry) = mods_read
+        .next_entry()
+        .await
+        .map_err(|e| format!("unable to read custom mods: {:?}", e))?
+    {
+        let file_type = entry
+            .file_type()
+            .await
+            .map_err(|e| format!("unable to read custom mods: {:?}", e))?;
+        let file_name = entry.file_name().to_str().unwrap().to_string();
+
+        if file_type.is_file() && file_name.ends_with(".jar") {
+            // todo: pull name from JAR manifest
+            let file_name_without_extension = file_name.replace(".jar", "");
+
+            mods.push(LoaderMod {
+                required: false,
+                enabled: true,
+                name: file_name_without_extension,
+                source: ModSource::Local { file_name },
+            });
+        }
+    }
+
+    Ok(mods)
+}
+```
+
+### Mod Metadata
+
+Each mod is represented by a `LoaderMod` struct:
+
+```rust
+LoaderMod {
+    required: false,           // Custom mods are optional
+    enabled: true,             // Default enabled
+    name: String,              // Mod name (filename without .jar)
+    source: ModSource::Local,  // Local file source
+}
+```
+
+<Info>
+  The mod name is currently derived from the filename. Future versions may extract the name from the JAR manifest.
+</Info>
+
+## Deleting Custom Mods
+
+Remove a custom mod from a branch/version:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:181-204
+pub(crate) async fn delete_custom_mod(
+    branch: &str,
+    mc_version: &str,
+    mod_name: &str,
+) -> Result<(), String> {
+    let data = LAUNCHER_DIRECTORY.data_dir();
+    let mod_cache_path = data
+        .join("custom_mods")
+        .join(format!("{}-{}", branch, mc_version));
+
+    if !mod_cache_path.exists() {
+        return Ok(());
+    }
+
+    let mod_path = mod_cache_path.join(mod_name);
+
+    if mod_path.exists() {
+        fs::remove_file(mod_path)
+            .await
+            .map_err(|e| format!("unable to delete custom mod: {:?}", e))?;
+    }
+
+    Ok(())
+}
+```
+
+<CodeGroup>
+```javascript Delete Mod
+import { invoke } from '@tauri-apps/api/core';
+
+await invoke('delete_custom_mod', {
+  branch: 'nextgen',
+  mcVersion: '1.20.1',
+  modName: 'OptiFabric-1.20.1.jar'  // Include .jar extension
+});
+```
+
+```javascript Delete All Mods
+import { invoke } from '@tauri-apps/api/core';
+
+const mods = await invoke('get_custom_mods', {
+  branch: 'nextgen',
+  mcVersion: '1.20.1'
+});
+
+for (const mod of mods) {
+  await invoke('delete_custom_mod', {
+    branch: 'nextgen',
+    mcVersion: '1.20.1',
+    modName: mod.source.file_name
+  });
+}
+```
+</CodeGroup>
+
+## Official Mods from API
+
+In addition to custom mods, the launcher can fetch recommended mods from the LiquidBounce API:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:91-104
+pub(crate) async fn request_mods(
+    client: Client,
+    mc_version: &str,
+    subsystem: &str,
+) -> Result<Vec<LoaderMod>, String> {
+    let mods = (|| async { client.fetch_mods(&mc_version, &subsystem).await })
+        .retry(ExponentialBuilder::default())
+        .notify(|err, dur| {
+            warn!("Failed to request mods. Retrying in {:?}. Error: {}", dur, err);
+        })
+        .await
+        .map_err(|e| format!("unable to request mods: {:?}", e))?;
+
+    Ok(mods)
+}
+```
+
+### Parameters
+
+- `mc_version`: Minecraft version (e.g., "1.20.1")
+- `subsystem`: Mod loader type (e.g., "fabric", "forge")
+
+<Tabs>
+  <Tab title="Fabric Mods">
+    ```javascript
+    const mods = await invoke('request_mods', {
+      client: clientInstance,
+      mcVersion: '1.20.1',
+      subsystem: 'fabric'
+    });
+    ```
+  </Tab>
+  <Tab title="Forge Mods">
+    ```javascript
+    const mods = await invoke('request_mods', {
+      client: clientInstance,
+      mcVersion: '1.19.2',
+      subsystem: 'forge'
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Mod State Persistence
+
+Mod enable/disable states are saved per branch:
+
+```rust
+// Source: src-tauri/src/app/options.rs:88-94
+pub(crate) struct BranchOptions {
+    #[serde(rename = "modStates", default)]
+    pub mod_states: HashMap<String, bool>,
+    #[serde(rename = "customModStates", default)]
+    pub custom_mod_states: HashMap<String, bool>,
+}
+```
+
+- `mod_states`: Enable/disable state for official API mods
+- `custom_mod_states`: Enable/disable state for custom local mods
+
+This allows you to:
+- Disable specific mods without deleting them
+- Maintain different mod configurations per branch
+- Quickly toggle mods on/off
+
+## Mod Loading Process
+
+When launching the game:
+
+1. **Retrieve mod list**: Launcher calls `get_custom_mods` and `request_mods`
+2. **Filter enabled mods**: Only mods with `enabled: true` are included
+3. **Pass to launcher**: The mod list is passed to `run_client`:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:260-267
+pub(crate) async fn run_client(
+    client: Client,
+    build_id: u32,
+    options: Options,
+    mods: Vec<LoaderMod>,  // Enabled mods passed here
+    window: Window,
+    app_state: tauri::State<'_, AppState>,
+) -> Result<(), String>
+```
+
+4. **Copy to instance**: Enabled mod JARs are copied to the game instance's mods folder
+5. **Game loads mods**: Minecraft's mod loader (Fabric/Forge) loads the mods on startup
+
+## Mod Compatibility
+
+<Warning>
+  Not all mods are compatible with LiquidBounce. Some mods may cause conflicts or crashes.
+</Warning>
+
+### Compatibility Checklist
+
+<Steps>
+  <Step title="Check Minecraft Version">
+    Ensure the mod is built for your exact Minecraft version. Version mismatches often cause crashes.
+  </Step>
+
+  <Step title="Verify Mod Loader">
+    Confirm the mod is for the correct loader (Fabric/Forge). Fabric mods won't work on Forge and vice versa.
+  </Step>
+
+  <Step title="Check Dependencies">
+    Some mods require other mods (e.g., Fabric API). Install all dependencies.
+  </Step>
+
+  <Step title="Test Individually">
+    If experiencing crashes, disable all mods and re-enable them one by one to identify the problematic mod.
+  </Step>
+</Steps>
+
+### Common Incompatibilities
+
+- **OptiFine**: May conflict with LiquidBounce rendering
+- **Performance mods**: Some optimization mods can interfere with LiquidBounce features
+- **Other cheats**: Running multiple cheat clients simultaneously often causes conflicts
+
+## Troubleshooting
+
+### Mod Won't Install
+
+- Verify the file is a valid JAR file
+- Check file permissions on the launcher data directory
+- Ensure the branch and version parameters are correct
+- Try manually copying the file to the mods directory
+
+### Mod Doesn't Load
+
+- Confirm the mod is enabled in your branch options
+- Check if the mod is compatible with your Minecraft version
+- Look for error messages in the game logs
+- Verify all mod dependencies are installed
+
+### Game Crashes with Mods
+
+1. Launch with all custom mods disabled
+2. If successful, enable mods one by one
+3. Identify which mod causes the crash
+4. Check for mod updates or alternatives
+5. Report incompatibilities to mod authors
+
+### Can't Delete Mod
+
+- Ensure the game isn't running
+- Check if the file is locked by another process
+- Verify file permissions
+- Try manually deleting the file from the mods directory
+
+### Mod List Empty
+
+If `get_custom_mods` returns empty:
+- Verify mods were installed to the correct branch/version
+- Check the mods directory exists
+- Ensure JAR files have the `.jar` extension
+- Look for error messages in launcher logs

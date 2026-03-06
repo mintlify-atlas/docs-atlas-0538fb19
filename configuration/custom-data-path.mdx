@@ -1,0 +1,186 @@
+---
+title: Custom Data Path
+description: Configure a custom directory for LiquidLauncher's game files, mods, and settings
+---
+
+By default, LiquidLauncher stores all game data in a system-specific directory. You can override this by setting a custom data path to store Minecraft installations, mods, and settings in a location of your choice.
+
+## Configuration
+
+<ParamField path="customDataPath" type="String" default="">
+  Path to a custom directory where LiquidLauncher will store all game data.
+  
+  When empty (default), the launcher uses the system's application data directory.
+  When set, all game files are stored in the specified location.
+  
+  **Source:** `src-tauri/src/app/options.rs:46-47`
+</ParamField>
+
+## Default Data Paths
+
+When `customDataPath` is not set, LiquidLauncher uses platform-specific default directories:
+
+### Windows
+```
+C:\Users\<username>\AppData\Roaming\CCBlueX\LiquidLauncher\data
+```
+
+### macOS
+```
+~/Library/Application Support/net.CCBlueX.LiquidLauncher
+```
+
+### Linux
+```
+~/.local/share/liquidlauncher
+```
+
+These paths are determined by the `ProjectDirs::from("net", "CCBlueX", "LiquidLauncher")` call.
+
+**Source:** `src-tauri/src/main.rs:44-50`
+
+## Directory Structure
+
+Within the data directory (default or custom), LiquidLauncher creates the following structure:
+
+```
+data_directory/
+├── gameDir/
+│   └── <branch>/           # Game directory for each LiquidBounce branch
+│       ├── mods/            # Active mods
+│       ├── resourcepacks/
+│       ├── screenshots/
+│       └── ...
+├── versions/
+│   └── <version_id>/        # Minecraft version files
+│       ├── <version>.jar
+│       └── natives/
+├── libraries/               # Minecraft libraries
+├── assets/                  # Minecraft assets (textures, sounds, etc.)
+│   ├── indexes/
+│   ├── objects/
+│   └── skins/
+├── runtimes/                # Java runtimes
+│   ├── temurin_17/
+│   ├── temurin_21/
+│   └── ...
+├── mod_cache/               # Downloaded mod cache
+├── custom_mods/             # User's custom mods by branch
+│   └── <branch>-<mc_version>/
+├── logs/                    # Launcher logs
+└── options.json             # Launcher configuration
+```
+
+## How Custom Path is Used
+
+The custom data path is applied during the prelauncher phase:
+
+```rust
+let data_directory = launching_parameter
+    .custom_data_path
+    .clone()
+    .map(|x| x.into())
+    .unwrap_or_else(|| LAUNCHER_DIRECTORY.data_dir().to_path_buf());
+```
+
+**Source:** `src-tauri/src/minecraft/prelauncher.rs:71-75`
+
+## Setting a Custom Data Path
+
+You can set a custom data path in the launcher's `options.json` file:
+
+```json
+{
+  "start": {
+    "customDataPath": "/path/to/custom/directory",
+    "account": { ... },
+    "javaDistribution": { ... },
+    "memory": 4096
+  }
+}
+```
+
+Or through the launcher's settings interface (if available).
+
+## Use Cases
+
+### Portable Installation
+
+Store LiquidLauncher on a USB drive or external storage:
+
+```json
+{
+  "customDataPath": "E:\\LiquidLauncher\\data"
+}
+```
+
+This allows you to move your entire Minecraft setup between computers.
+
+### Multiple Profiles
+
+Maintain separate installations for different purposes:
+
+```json
+// Testing profile
+{
+  "customDataPath": "C:\\Games\\LiquidLauncher\\testing"
+}
+
+// Production profile
+{
+  "customDataPath": "C:\\Games\\LiquidLauncher\\production"
+}
+```
+
+### Custom Storage Location
+
+Move game files to a different drive with more space:
+
+```json
+{
+  "customDataPath": "D:\\Games\\LiquidLauncher"
+}
+```
+
+### Network Storage
+
+<Warning>
+  Using network storage (NAS, network drives) may result in slower performance. This is not recommended for the `runtimes/` or `versions/` directories.
+</Warning>
+
+## Path Handling
+
+- **Relative paths:** Not recommended. Use absolute paths for reliability.
+- **Path separators:** Use forward slashes (`/`) or properly escaped backslashes (`\\`) in JSON.
+- **Spaces:** Paths with spaces are supported.
+- **Permissions:** Ensure the launcher has read/write access to the custom directory.
+
+## Migration
+
+To migrate from the default location to a custom path:
+
+1. **Close the launcher** completely
+2. **Copy the entire data directory** from the default location to your new custom location
+3. **Edit `options.json`** in the config directory (not the data directory) to set `customDataPath`
+4. **Restart the launcher**
+
+The config directory remains in the default location:
+- Windows: `%APPDATA%\CCBlueX\LiquidLauncher\config`
+- macOS: `~/Library/Application Support/net.CCBlueX.LiquidLauncher/config`
+- Linux: `~/.config/liquidlauncher`
+
+**Source:** `src-tauri/src/main.rs:98-100`
+
+## Legacy Format
+
+LiquidLauncher supports the legacy options format, which also included `customDataPath`:
+
+```json
+{
+  "customDataPath": "/path/to/data"
+}
+```
+
+This is automatically migrated to the new format when loaded.
+
+**Source:** `src-tauri/src/app/options.rs:116`, `src-tauri/src/app/options.rs:217`

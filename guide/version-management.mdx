@@ -1,0 +1,292 @@
+---
+title: Version Management
+description: Select and switch between LiquidBounce branches and builds
+icon: git-branch
+---
+
+LiquidLauncher allows you to choose from multiple LiquidBounce branches and builds, giving you control over which version to run.
+
+## Understanding Branches and Builds
+
+### Branches
+
+Branches represent different development lines of LiquidBounce, typically corresponding to different Minecraft versions:
+
+- **nextgen**: Latest rewrite of LiquidBounce
+- **legacy**: Older but stable versions
+- Version-specific branches (e.g., 1.20.1, 1.19.4)
+
+### Builds
+
+Each branch has multiple builds:
+
+- **Release builds**: Stable, tested versions
+- **Nightly builds**: Development snapshots with latest features
+
+<Note>
+  You can toggle nightly build visibility in the launcher settings.
+</Note>
+
+## Requesting Branches
+
+The launcher fetches available branches from the LiquidBounce API:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:43-52
+pub(crate) async fn request_branches(client: Client) -> Result<Branches, String> {
+    let branches = (|| async { client.branches().await })
+        .retry(ExponentialBuilder::default())
+        .notify(|err, dur| {
+            warn!("Failed to request branches. Retrying in {:?}. Error: {}", dur, err);
+        })
+        .await
+        .map_err(|e| format!("unable to request branches: {:?}", e))?;
+
+    Ok(branches)
+}
+```
+
+<Tip>
+  The request automatically retries with exponential backoff if it fails, ensuring reliability even with unstable connections.
+</Tip>
+
+## Requesting Builds
+
+Once you've selected a branch, fetch its available builds:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:56-65
+pub(crate) async fn request_builds(
+    client: Client,
+    branch: &str,
+    release: bool
+) -> Result<Vec<Build>, String> {
+    let builds = (|| async { client.builds_by_branch(branch, release).await })
+        .retry(ExponentialBuilder::default())
+        .notify(|err, dur| {
+            warn!("Failed to request builds. Retrying in {:?}. Error: {}", dur, err);
+        })
+        .await
+        .map_err(|e| format!("unable to request builds: {:?}", e))?;
+
+    Ok(builds)
+}
+```
+
+### Parameters
+
+- `branch`: The branch name (e.g., "nextgen", "legacy")
+- `release`: When `true`, only returns stable releases; when `false`, includes nightly builds
+
+<Tabs>
+  <Tab title="Release Only">
+    ```javascript
+    import { invoke } from '@tauri-apps/api/core';
+
+    const builds = await invoke('request_builds', {
+      client: clientInstance,
+      branch: 'nextgen',
+      release: true  // Only stable releases
+    });
+    ```
+  </Tab>
+  <Tab title="Include Nightly">
+    ```javascript
+    import { invoke } from '@tauri-apps/api/core';
+
+    const builds = await invoke('request_builds', {
+      client: clientInstance,
+      branch: 'nextgen',
+      release: false  // Include nightly builds
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Version Storage
+
+Selected versions are persisted in the launcher options:
+
+```rust
+// Source: src-tauri/src/app/options.rs:56-64
+pub(crate) struct VersionOptions {
+    #[serde(rename = "branchName")]
+    pub branch_name: Option<String>,
+    #[serde(rename = "buildId", default)]
+    pub build_id: i32,
+    #[serde(rename = "options", default)]
+    pub options: HashMap<String, BranchOptions>,
+}
+```
+
+### Branch-Specific Options
+
+Each branch can store its own settings:
+
+```rust
+// Source: src-tauri/src/app/options.rs:88-94
+pub(crate) struct BranchOptions {
+    #[serde(rename = "modStates", default)]
+    pub mod_states: HashMap<String, bool>,
+    #[serde(rename = "customModStates", default)]
+    pub custom_mod_states: HashMap<String, bool>,
+}
+```
+
+This allows you to:
+- Enable/disable different mods per branch
+- Maintain separate mod configurations
+- Switch branches without losing settings
+
+## Switching Versions
+
+<Steps>
+  <Step title="Select Branch">
+    Click on the branch selector and choose your desired branch from the dropdown.
+  </Step>
+
+  <Step title="Select Build">
+    Once the branch loads, choose a specific build. Builds are typically ordered by date (newest first).
+  </Step>
+
+  <Step title="Launch">
+    Click the launch button. The launcher will:
+    - Fetch the launch manifest for the selected build
+    - Download required files if not cached
+    - Launch the game with the selected version
+  </Step>
+</Steps>
+
+<Note>
+  The first launch of a new version may take longer as the launcher downloads dependencies.
+</Note>
+
+## Checking for Updates
+
+The launcher can check if newer builds are available:
+
+### Viewing Changelogs
+
+Fetch detailed changelog information for a specific build:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:80-87
+pub(crate) async fn fetch_changelog(client: Client, build_id: u32) -> Result<Changelog, String> {
+    (|| async { client.fetch_changelog(build_id).await })
+        .retry(ExponentialBuilder::default())
+        .notify(|err, dur| {
+            warn!("Failed to fetch changelog. Retrying in {:?}. Error: {}", dur, err);
+        })
+        .await
+        .map_err(|e| format!("unable to fetch changelog: {:?}", e))
+}
+```
+
+This provides:
+- New features added in the build
+- Bug fixes
+- Breaking changes
+- Known issues
+
+## Automatic Version Selection
+
+If no version is explicitly selected:
+
+```rust
+// Source: src-tauri/src/app/options.rs:160-167
+impl Default for VersionOptions {
+    fn default() -> Self {
+        Self {
+            branch_name: None,      // Will select recommended branch
+            build_id: -1,           // Will select latest build
+            options: HashMap::new(),
+        }
+    }
+}
+```
+
+- `branch_name: None` → Uses the recommended branch
+- `build_id: -1` → Uses the newest available build
+
+## Nightly Builds Toggle
+
+Control nightly build visibility in launcher settings:
+
+```rust
+// Source: src-tauri/src/app/options.rs:70-71
+show_nightly_builds: bool,
+```
+
+When disabled:
+- Only release builds appear in the build selector
+- Nightly builds are hidden from the UI
+- The `release: true` parameter is passed to `request_builds`
+
+<Warning>
+  Nightly builds are development versions and may contain bugs or unstable features. Use release builds for regular gameplay.
+</Warning>
+
+## Version Data Storage
+
+Version data is cached locally to improve performance:
+
+### Launch Manifests
+
+Launch manifests for each build are cached after first download:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:315-321
+info!("Loading launch manifest...");
+let launch_manifest = client.fetch_launch_manifest(build_id).await.map_err(|e| {
+    format!(
+        "failed to fetch launch manifest of build {}: {:?}",
+        build_id, e
+    )
+})?;
+```
+
+Cached manifests include:
+- Library dependencies
+- Asset indices
+- Java version requirements
+- Main class information
+
+### Libraries and Assets
+
+Downloaded libraries and game assets are stored in the launcher data directory and reused across launches.
+
+## Troubleshooting
+
+### "Unable to request branches" Error
+
+- Check your internet connection
+- Verify the LiquidBounce API is accessible
+- Wait for automatic retry (uses exponential backoff)
+- Check if a firewall is blocking connections
+
+### "Unable to request builds" Error
+
+- Verify the selected branch exists
+- Check if the branch has any published builds
+- Ensure your release/nightly filter isn't too restrictive
+
+### Build Won't Launch
+
+- Verify the build ID is valid
+- Check if the build's launch manifest is available
+- Try switching to a different build
+- Look for error messages in the launcher logs
+
+### Missing Nightly Builds
+
+If nightly builds aren't appearing:
+1. Open launcher settings
+2. Enable "Show Nightly Builds"
+3. Refresh the build list
+
+### Changelog Won't Load
+
+- Ensure you have an internet connection
+- Verify the build ID is correct
+- Check if the build has an associated changelog
+- Some older builds may not have changelogs available

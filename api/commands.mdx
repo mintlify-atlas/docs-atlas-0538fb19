@@ -1,0 +1,134 @@
+---
+title: Tauri Commands
+description: Overview of LiquidLauncher's Tauri command architecture
+---
+
+LiquidLauncher uses [Tauri commands](https://tauri.app/v1/guides/features/command/) to expose Rust backend functionality to the Svelte frontend. Commands are annotated with `#[tauri::command]` and invoked from JavaScript using Tauri's `invoke` API.
+
+## Architecture
+
+Tauri commands bridge the Rust backend and Svelte frontend:
+
+- **Backend**: Commands are defined in `src-tauri/src/app/gui/commands/`
+- **Frontend**: Commands are invoked using `@tauri-apps/api/tauri`
+- **Type Safety**: Commands use strongly-typed Rust parameters and return types
+- **Async**: Most commands are async and return `Result<T, String>`
+
+## Calling Commands from Svelte
+
+Import and invoke commands from the frontend:
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+// Call a command
+const result = await invoke('command_name', {
+  param1: 'value1',
+  param2: 42
+});
+```
+
+## Command Categories
+
+Commands are organized into four modules:
+
+### Authentication Commands
+
+Handle Microsoft and offline authentication, account management, and token refresh.
+
+Source: `src-tauri/src/app/gui/commands/auth.rs`
+
+- `login_microsoft` - Authenticate with Microsoft account
+- `login_offline` - Create offline account
+- `client_account_authenticate` - Authenticate client account
+- `client_account_update` - Update client account information
+- `refresh` - Refresh account tokens
+- `logout` - Logout from account
+
+See [Authentication Commands](/api/authentication) for details.
+
+### Client & API Commands
+
+Interact with LiquidBounce API, fetch builds, mods, and blog posts.
+
+Source: `src-tauri/src/app/gui/commands/client.rs`
+
+- `request_branches` - Fetch available branches
+- `request_builds` - Fetch builds for a branch
+- `fetch_blog_posts` - Fetch paginated blog posts
+- `fetch_changelog` - Fetch changelog for a build
+- `request_mods` - Fetch available mods
+- `get_custom_mods` - List custom mods
+- `install_custom_mod` - Install a custom mod
+- `delete_custom_mod` - Delete a custom mod
+- `run_client` - Launch Minecraft client
+- `terminate` - Terminate running client
+
+See [Client API Commands](/api/client-api) for details.
+
+### Data Management Commands
+
+Manage launcher configuration and data storage.
+
+Source: `src-tauri/src/app/gui/commands/data.rs`
+
+- `get_options` - Load launcher options
+- `store_options` - Save launcher options
+- `clear_data` - Clear launcher data
+- `default_data_folder_path` - Get default data folder path
+
+### System Commands
+
+System utilities and launcher information.
+
+Source: `src-tauri/src/app/gui/commands/system.rs`
+
+- `get_launcher_version` - Get launcher version
+- `setup_client` - Initialize API client
+- `check_system` - Perform system checks
+- `sys_memory` - Get system memory in MB
+
+## Error Handling
+
+Commands return `Result<T, String>` where errors are formatted strings:
+
+```typescript
+try {
+  const account = await invoke('login_microsoft');
+} catch (error) {
+  console.error('Authentication failed:', error);
+}
+```
+
+## Example: Complete Authentication Flow
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+// 1. Authenticate with Microsoft
+const account = await invoke('login_microsoft');
+
+// 2. Setup API client
+const client = await invoke('setup_client', { 
+  sessionToken: 'your-session-token' 
+});
+
+// 3. Authenticate client account
+const clientAccount = await invoke('client_account_authenticate', { 
+  client 
+});
+
+// 4. Fetch available branches
+const branches = await invoke('request_branches', { client });
+```
+
+## Source Code Organization
+
+```
+src-tauri/src/app/gui/commands/
+├── mod.rs         # Module exports
+├── auth.rs        # Authentication commands
+├── client.rs      # Client & API commands
+├── data.rs        # Data management commands
+└── system.rs      # System utility commands
+```

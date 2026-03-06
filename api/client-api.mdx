@@ -1,0 +1,498 @@
+---
+title: Client API Commands
+description: Commands for interacting with LiquidBounce API and managing mods
+---
+
+Client API commands interact with the LiquidBounce backend to fetch builds, mods, blog posts, and manage custom mods.
+
+Source: `src-tauri/src/app/gui/commands/client.rs` and `src-tauri/src/app/client_api.rs`
+
+## request_branches
+
+Fetch all available LiquidBounce branches from the API.
+
+```rust
+#[tauri::command]
+pub(crate) async fn request_branches(client: Client) -> Result<Branches, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance with session token
+</ParamField>
+
+### Response
+
+<ResponseField name="Branches" type="object">
+  Available branches and default branch
+  
+  <ResponseField name="defaultBranch" type="string">
+    The default branch name
+  </ResponseField>
+  
+  <ResponseField name="branches" type="string[]">
+    Array of available branch names
+  </ResponseField>
+</ResponseField>
+
+### Features
+
+- Automatic retry with exponential backoff
+- Logs retry attempts with warnings
+
+### Example
+
+```typescript
+import { invoke } from '@tauri-apps/api/tauri';
+
+const branches = await invoke('request_branches', { client });
+console.log('Default:', branches.defaultBranch);
+console.log('Available:', branches.branches);
+```
+
+## request_builds
+
+Fetch all builds for a specific branch.
+
+```rust
+#[tauri::command]
+pub(crate) async fn request_builds(
+  client: Client, 
+  branch: &str, 
+  release: bool
+) -> Result<Vec<Build>, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance
+</ParamField>
+
+<ParamField path="branch" type="string" required>
+  Branch name to fetch builds from
+</ParamField>
+
+<ParamField path="release" type="boolean" required>
+  If true, only return release builds; if false, return all builds
+</ParamField>
+
+### Response
+
+<ResponseField name="builds" type="Build[]">
+  Array of build objects
+  
+  <ResponseField name="buildId" type="number">
+    Unique build identifier
+  </ResponseField>
+  
+  <ResponseField name="commitId" type="string">
+    Git commit hash
+  </ResponseField>
+  
+  <ResponseField name="branch" type="string">
+    Branch name
+  </ResponseField>
+  
+  <ResponseField name="subsystem" type="string">
+    Mod loader (e.g., "fabric", "forge")
+  </ResponseField>
+  
+  <ResponseField name="lbVersion" type="string">
+    LiquidBounce version
+  </ResponseField>
+  
+  <ResponseField name="mcVersion" type="string">
+    Minecraft version
+  </ResponseField>
+  
+  <ResponseField name="release" type="boolean">
+    Whether this is a release build
+  </ResponseField>
+  
+  <ResponseField name="date" type="DateTime">
+    Build creation timestamp
+  </ResponseField>
+  
+  <ResponseField name="message" type="string">
+    Commit message
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```typescript
+const builds = await invoke('request_builds', {
+  client,
+  branch: 'nextgen',
+  release: false
+});
+
+builds.forEach(build => {
+  console.log(`${build.buildId}: ${build.mcVersion} - ${build.message}`);
+});
+```
+
+## fetch_blog_posts
+
+Fetch paginated blog posts from LiquidBounce.
+
+```rust
+#[tauri::command]
+pub(crate) async fn fetch_blog_posts(
+  client: Client, 
+  page: u32
+) -> Result<PaginatedResponse<BlogPost>, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance
+</ParamField>
+
+<ParamField path="page" type="number" required>
+  Page number (starting from 0)
+</ParamField>
+
+### Response
+
+<ResponseField name="PaginatedResponse" type="object">
+  Paginated blog post response
+  
+  <ResponseField name="items" type="BlogPost[]">
+    Array of blog posts
+    
+    <ResponseField name="postId" type="number">
+      Unique post identifier
+    </ResponseField>
+    
+    <ResponseField name="postUid" type="string">
+      Post UID
+    </ResponseField>
+    
+    <ResponseField name="author" type="string">
+      Post author
+    </ResponseField>
+    
+    <ResponseField name="title" type="string">
+      Post title
+    </ResponseField>
+    
+    <ResponseField name="description" type="string">
+      Post description
+    </ResponseField>
+    
+    <ResponseField name="date" type="DateTime">
+      Publication date
+    </ResponseField>
+    
+    <ResponseField name="bannerImageUrl" type="string">
+      URL to banner image
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="pagination" type="object">
+    Pagination metadata
+    
+    <ResponseField name="current" type="number">
+      Current page number
+    </ResponseField>
+    
+    <ResponseField name="pages" type="number">
+      Total number of pages
+    </ResponseField>
+    
+    <ResponseField name="items" type="number">
+      Total number of items
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```typescript
+const response = await invoke('fetch_blog_posts', {
+  client,
+  page: 0
+});
+
+console.log(`Page ${response.pagination.current} of ${response.pagination.pages}`);
+response.items.forEach(post => {
+  console.log(`${post.title} by ${post.author}`);
+});
+```
+
+## fetch_changelog
+
+Fetch detailed changelog for a specific build.
+
+```rust
+#[tauri::command]
+pub(crate) async fn fetch_changelog(
+  client: Client, 
+  build_id: u32
+) -> Result<Changelog, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance
+</ParamField>
+
+<ParamField path="build_id" type="number" required>
+  Build ID to fetch changelog for
+</ParamField>
+
+### Response
+
+<ResponseField name="Changelog" type="object">
+  Changelog data
+  
+  <ResponseField name="build" type="Build">
+    Build information
+  </ResponseField>
+  
+  <ResponseField name="changelog" type="string">
+    Markdown-formatted changelog
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```typescript
+const changelog = await invoke('fetch_changelog', {
+  client,
+  buildId: 12345
+});
+
+console.log(`Changelog for ${changelog.build.lbVersion}:`);
+console.log(changelog.changelog);
+```
+
+## request_mods
+
+Fetch available mods for a specific Minecraft version and mod loader.
+
+```rust
+#[tauri::command]
+pub(crate) async fn request_mods(
+  client: Client,
+  mc_version: &str,
+  subsystem: &str,
+) -> Result<Vec<LoaderMod>, String>
+```
+
+### Parameters
+
+<ParamField path="client" type="Client" required>
+  API client instance
+</ParamField>
+
+<ParamField path="mc_version" type="string" required>
+  Minecraft version (e.g., "1.20.1")
+</ParamField>
+
+<ParamField path="subsystem" type="string" required>
+  Mod loader name ("fabric" or "forge")
+</ParamField>
+
+### Response
+
+<ResponseField name="mods" type="LoaderMod[]">
+  Array of available mods
+  
+  <ResponseField name="required" type="boolean">
+    Whether the mod is required
+  </ResponseField>
+  
+  <ResponseField name="enabled" type="boolean">
+    Whether the mod is enabled by default
+  </ResponseField>
+  
+  <ResponseField name="name" type="string">
+    Mod name
+  </ResponseField>
+  
+  <ResponseField name="source" type="ModSource">
+    Mod download source (SkipAd, Repository, or Local)
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```typescript
+const mods = await invoke('request_mods', {
+  client,
+  mcVersion: '1.20.1',
+  subsystem: 'fabric'
+});
+
+mods.forEach(mod => {
+  console.log(`${mod.name} - Required: ${mod.required}`);
+});
+```
+
+## get_custom_mods
+
+Get list of locally installed custom mods.
+
+```rust
+#[tauri::command]
+pub(crate) async fn get_custom_mods(
+  branch: &str,
+  mc_version: &str,
+) -> Result<Vec<LoaderMod>, String>
+```
+
+### Parameters
+
+<ParamField path="branch" type="string" required>
+  Branch name
+</ParamField>
+
+<ParamField path="mc_version" type="string" required>
+  Minecraft version
+</ParamField>
+
+### Response
+
+<ResponseField name="mods" type="LoaderMod[]">
+  Array of custom mods with `Local` source type
+</ResponseField>
+
+### Storage Location
+
+Custom mods are stored in: `<data_dir>/custom_mods/<branch>-<mc_version>/`
+
+### Example
+
+```typescript
+const customMods = await invoke('get_custom_mods', {
+  branch: 'nextgen',
+  mcVersion: '1.20.1'
+});
+```
+
+## install_custom_mod
+
+Install a custom mod JAR file.
+
+```rust
+#[tauri::command]
+pub(crate) async fn install_custom_mod(
+  branch: &str,
+  mc_version: &str,
+  path: PathBuf,
+) -> Result<(), String>
+```
+
+### Parameters
+
+<ParamField path="branch" type="string" required>
+  Branch name
+</ParamField>
+
+<ParamField path="mc_version" type="string" required>
+  Minecraft version
+</ParamField>
+
+<ParamField path="path" type="string" required>
+  Path to the JAR file to install
+</ParamField>
+
+### Response
+
+<ResponseField name="void" type="void">
+  Returns empty result on success
+</ResponseField>
+
+### Example
+
+```typescript
+import { open } from '@tauri-apps/api/dialog';
+
+const selected = await open({
+  filters: [{ name: 'JAR', extensions: ['jar'] }]
+});
+
+if (selected) {
+  await invoke('install_custom_mod', {
+    branch: 'nextgen',
+    mcVersion: '1.20.1',
+    path: selected
+  });
+}
+```
+
+## delete_custom_mod
+
+Delete a custom mod.
+
+```rust
+#[tauri::command]
+pub(crate) async fn delete_custom_mod(
+  branch: &str,
+  mc_version: &str,
+  mod_name: &str,
+) -> Result<(), String>
+```
+
+### Parameters
+
+<ParamField path="branch" type="string" required>
+  Branch name
+</ParamField>
+
+<ParamField path="mc_version" type="string" required>
+  Minecraft version
+</ParamField>
+
+<ParamField path="mod_name" type="string" required>
+  Name of the mod file to delete (including .jar extension)
+</ParamField>
+
+### Response
+
+<ResponseField name="void" type="void">
+  Returns empty result on success
+</ResponseField>
+
+### Example
+
+```typescript
+await invoke('delete_custom_mod', {
+  branch: 'nextgen',
+  mcVersion: '1.20.1',
+  modName: 'custom-mod.jar'
+});
+```
+
+## API Endpoints
+
+The Client API connects to LiquidBounce API endpoints:
+
+```rust
+pub const LAUNCHER_API: [&str; 3] = [
+    "https://api.liquidbounce.net",
+    "https://api.ccbluex.net",
+    "http://nossl.api.liquidbounce.net",
+];
+```
+
+The client automatically tries each endpoint until one succeeds.
+
+## Retry Logic
+
+All API commands include automatic retry with exponential backoff:
+
+```rust
+(|| async { client.branches().await })
+    .retry(ExponentialBuilder::default())
+    .notify(|err, dur| {
+        warn!("Failed to request branches. Retrying in {:?}. Error: {}", dur, err);
+    })
+    .await
+```

@@ -1,0 +1,239 @@
+---
+title: Installation
+description: Download and install LiquidLauncher on Windows, macOS, or Linux
+---
+
+# Installing LiquidLauncher
+
+LiquidLauncher is available for Windows, macOS, and Linux. Follow the installation instructions for your platform below.
+
+## System Requirements
+
+Before installing, ensure your system meets these minimum requirements:
+
+- **Operating System**: Windows 10+, macOS 10.15+, or Linux (most modern distributions)
+- **Memory**: 2GB RAM minimum (4GB+ recommended for Minecraft)
+- **Storage**: 500MB for the launcher + space for Minecraft installations
+- **Internet**: Required for initial download and Minecraft installation
+
+<Note>
+  Java is **not** required - LiquidLauncher automatically downloads the correct Java runtime for your Minecraft version.
+</Note>
+
+## Download LiquidLauncher
+
+Download the latest version of LiquidLauncher from the official GitHub releases:
+
+**Latest Release**: [github.com/CCBlueX/LiquidLauncher/releases/latest](https://github.com/CCBlueX/LiquidLauncher/releases/latest)
+
+## Platform-Specific Installation
+
+<Tabs>
+  <Tab title="Windows">
+    ### Windows Installation
+
+    <Steps>
+      <Step title="Download the installer">
+        Download the `.exe` or `.msi` installer from the [releases page](https://github.com/CCBlueX/LiquidLauncher/releases/latest).
+        
+        Choose the appropriate file:
+        - `LiquidLauncher_x64_en-US.msi` - MSI installer (recommended)
+        - `LiquidLauncher_x64-setup.exe` - EXE installer
+      </Step>
+
+      <Step title="Run the installer">
+        Double-click the downloaded installer file and follow the installation wizard.
+        
+        <Warning>
+          Windows may show a SmartScreen warning. Click "More info" and then "Run anyway" to proceed.
+        </Warning>
+      </Step>
+
+      <Step title="Complete installation">
+        Follow the on-screen prompts to complete the installation. LiquidLauncher will be added to your Start Menu.
+      </Step>
+
+      <Step title="Launch the application">
+        Open LiquidLauncher from your Start Menu or desktop shortcut.
+      </Step>
+    </Steps>
+
+    ### WebView2 Runtime
+
+    LiquidLauncher embeds the WebView2 bootstrapper, which will automatically download the Microsoft Edge WebView2 Runtime if it's not already installed on your system.
+
+  </Tab>
+
+  <Tab title="macOS">
+    ### macOS Installation
+
+    <Steps>
+      <Step title="Download the DMG">
+        Download the `.dmg` file from the [releases page](https://github.com/CCBlueX/LiquidLauncher/releases/latest).
+        
+        Look for: `LiquidLauncher_aarch64.dmg` (Apple Silicon) or `LiquidLauncher_x64.dmg` (Intel)
+      </Step>
+
+      <Step title="Open the DMG">
+        Double-click the downloaded `.dmg` file to mount the disk image.
+      </Step>
+
+      <Step title="Install the application">
+        Drag the LiquidLauncher app to your Applications folder.
+      </Step>
+
+      <Step title="Launch the application">
+        Open LiquidLauncher from your Applications folder.
+        
+        <Warning>
+          On first launch, macOS may show a security warning because the app is not from the App Store. 
+          
+          To open:
+          1. Right-click (or Control-click) the app
+          2. Select "Open" from the menu
+          3. Click "Open" in the dialog
+        </Warning>
+      </Step>
+    </Steps>
+
+  </Tab>
+
+  <Tab title="Linux">
+    ### Linux Installation
+
+    <Steps>
+      <Step title="Download the package">
+        Download the appropriate package from the [releases page](https://github.com/CCBlueX/LiquidLauncher/releases/latest):
+        
+        - `.AppImage` - Universal Linux package (recommended)
+        - `.deb` - Debian/Ubuntu-based distributions
+        - `.rpm` - Fedora/RHEL-based distributions
+      </Step>
+
+      <Step title="Install or run">
+        <Tabs>
+          <Tab title="AppImage">
+            ```bash
+            # Make the AppImage executable
+            chmod +x LiquidLauncher_*.AppImage
+            
+            # Run the launcher
+            ./LiquidLauncher_*.AppImage
+            ```
+            
+            <Note>
+              AppImage bundles all dependencies and requires no installation. You can move it anywhere and run it directly.
+            </Note>
+          </Tab>
+
+          <Tab title="Debian/Ubuntu (.deb)">
+            ```bash
+            # Install using apt
+            sudo apt install ./liquidlauncher_*.deb
+            
+            # Or using dpkg
+            sudo dpkg -i liquidlauncher_*.deb
+            sudo apt-get install -f  # Install dependencies if needed
+            ```
+          </Tab>
+
+          <Tab title="Fedora/RHEL (.rpm)">
+            ```bash
+            # Install using dnf
+            sudo dnf install ./liquidlauncher-*.rpm
+            
+            # Or using rpm
+            sudo rpm -i liquidlauncher-*.rpm
+            ```
+          </Tab>
+        </Tabs>
+      </Step>
+
+      <Step title="Launch the application">
+        Run from your application menu or terminal:
+        
+        ```bash
+        liquidlauncher
+        ```
+      </Step>
+    </Steps>
+
+    ### Linux Dependencies
+
+    Most modern Linux distributions include the required dependencies. If you encounter issues, ensure these are installed:
+
+    - GTK 3
+    - WebKitGTK
+    - libappindicator
+
+    **Ubuntu/Debian**:
+    ```bash
+    sudo apt install libgtk-3-0 libwebkit2gtk-4.0-37 libappindicator3-1
+    ```
+
+    **Fedora**:
+    ```bash
+    sudo dnf install gtk3 webkit2gtk3 libappindicator-gtk3
+    ```
+
+  </Tab>
+</Tabs>
+
+## Verify Installation
+
+After installation, verify LiquidLauncher is working:
+
+1. Launch the application
+2. You should see the LiquidLauncher welcome screen
+3. The version number should appear in the interface (current version: 0.5.0)
+
+## Automatic Updates
+
+LiquidLauncher includes built-in update functionality. When a new version is available, you'll be notified within the application and can update with one click.
+
+<Note>
+  Updates are downloaded from GitHub releases and verified using digital signatures for security.
+</Note>
+
+## Building from Source
+
+Developers can build LiquidLauncher from source. See the [GitHub repository](https://github.com/CCBlueX/LiquidLauncher) for build instructions.
+
+<Steps>
+  <Step title="Install prerequisites">
+    - [Rust](https://www.rust-lang.org/learn/get-started) (1.79.0 or later)
+    - [Node.js](https://nodejs.org/)
+    - [Bun](https://bun.sh/)
+  </Step>
+
+  <Step title="Clone the repository">
+    ```bash
+    git clone --recurse-submodules https://github.com/CCBlueX/LiquidLauncher
+    cd LiquidLauncher
+    ```
+  </Step>
+
+  <Step title="Install dependencies and build">
+    ```bash
+    bun install && bun run build
+    ```
+  </Step>
+
+  <Step title="Run or build the launcher">
+    ```bash
+    # Development mode
+    bun run tauri dev
+    
+    # Build production binary
+    bun run tauri build
+    ```
+  </Step>
+</Steps>
+
+## Next Steps
+
+Now that LiquidLauncher is installed, you're ready to launch your first game!
+
+<Card title="Quick Start Guide" icon="rocket" href="/quickstart">
+  Learn how to set up your account and launch Minecraft with LiquidBounce
+</Card>

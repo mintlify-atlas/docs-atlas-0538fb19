@@ -1,0 +1,350 @@
+---
+title: Common Issues
+description: Solutions to frequently encountered problems with LiquidLauncher
+---
+
+This page covers the most common issues users encounter when using LiquidLauncher and their solutions.
+
+## Authentication Issues
+
+<Accordion title="Session has expired error">
+  **Problem**: You see the error "Your client account session has expired! Re-login!"
+  
+  **Cause**: Your OAuth token has expired and needs to be refreshed.
+  
+  **Solution**:
+  1. Click the account button in the launcher
+  2. Select "Re-authenticate" or "Login"
+  3. Complete the OAuth flow in your browser
+  4. The launcher will automatically receive the new token
+  
+  <Note>
+    Sessions typically expire after a set period. The launcher will attempt to refresh tokens automatically using your refresh token, but if that fails, you'll need to re-authenticate.
+  </Note>
+</Accordion>
+
+<Accordion title="OAuth redirect not working">
+  **Problem**: Browser shows the authentication page, but the launcher doesn't receive the token.
+  
+  **Cause**: The local redirect server (bound to `127.0.0.1:0`) may be blocked by a firewall.
+  
+  **Solution**:
+  1. Check your firewall settings and allow LiquidLauncher
+  2. Ensure no other application is interfering with localhost connections
+  3. Try running the launcher as administrator (Windows) or with appropriate permissions
+  4. If using antivirus software, add an exception for LiquidLauncher
+</Accordion>
+
+<Accordion title="Invalid authorization endpoint URL">
+  **Problem**: Authentication fails with "Invalid authorization endpoint URL" or "Invalid token endpoint URL".
+  
+  **Cause**: Network connectivity issues or DNS problems preventing access to `auth.liquidbounce.net`.
+  
+  **Solution**:
+  1. Check your internet connection
+  2. Try accessing https://auth.liquidbounce.net in your browser
+  3. If blocked, try using a VPN (such as Cloudflare WARP)
+  4. Check if your organization's firewall is blocking the domain
+</Accordion>
+
+## Java Runtime Issues
+
+<Accordion title="Java binary not found">
+  **Problem**: Launch fails with "Java binary not found" error.
+  
+  **Cause**: The automatic Java download failed or the Java installation is corrupted.
+  
+  **Solution**:
+  1. Delete the runtimes folder located at:
+     - **Windows**: `%APPDATA%\CCBlueX\LiquidLauncher\data\runtimes`
+     - **macOS**: `~/Library/Application Support/CCBlueX/LiquidLauncher/data/runtimes`
+     - **Linux**: `~/.local/share/CCBlueX/LiquidLauncher/data/runtimes`
+  2. Restart the launcher - it will re-download Java automatically
+  3. Ensure you have sufficient disk space (at least 500MB free)
+  
+  <Note>
+    LiquidLauncher supports multiple Java distributions: Adoptium, GraalVM, and Zulu. You can select your preferred distribution in the settings.
+  </Note>
+</Accordion>
+
+<Accordion title="Unsupported architecture for Java runtime">
+  **Problem**: Java download fails with "Unsupported architecture" or "Unsupported operating system" error.
+  
+  **Cause**: Your system architecture or OS is not supported by the selected Java distribution.
+  
+  **Solution**:
+  - **Supported architectures**: x86, x64, ARM, aarch64
+  - **Supported operating systems**: Windows, macOS, Linux
+  - Try switching to a different Java distribution in settings (e.g., from Zulu to Adoptium)
+  - Check the launcher logs to confirm your detected OS and architecture
+</Accordion>
+
+## Launch Failures
+
+<Accordion title="Invalid version profile error">
+  **Problem**: Launch fails with "Invalid version profile" errors.
+  
+  **Cause**: Corrupted or incomplete version manifest downloaded from the server.
+  
+  **Solutions**:
+  1. Clear the versions cache:
+     - Navigate to your data directory
+     - Delete the `versions` folder
+     - Restart the launcher
+  2. Check for network connectivity issues during the initial version download
+  3. Verify you have write permissions to the data directory
+</Accordion>
+
+<Accordion title="Failed to setup client JAR">
+  **Problem**: Launch fails with "Failed to setup client JAR" error.
+  
+  **Cause**: Download interrupted or file corruption during client download.
+  
+  **Solution**:
+  1. Check your internet connection
+  2. Delete the specific version folder:
+     - Navigate to `<data_dir>/versions/<version_name>/`
+     - Delete the entire version folder
+  3. Restart the launcher to re-download
+  4. If downloads consistently fail, try using a VPN
+</Accordion>
+
+<Accordion title="Failed to setup libraries">
+  **Problem**: Launch fails with "Failed to setup libraries" error.
+  
+  **Cause**: Library download failures or corrupted library files.
+  
+  **Solution**:
+  1. Clear the libraries folder:
+     - Navigate to `<data_dir>/libraries/`
+     - Delete the contents
+  2. Restart the launcher to re-download all libraries
+  3. Ensure your antivirus isn't quarantining downloaded files
+  4. Check available disk space
+</Accordion>
+
+<Accordion title="Failed to setup assets">
+  **Problem**: Launch fails with "Failed to setup assets" error.
+  
+  **Cause**: Minecraft assets (sounds, textures, etc.) failed to download.
+  
+  **Solution**:
+  1. Clear the assets folder:
+     - Navigate to `<data_dir>/assets/`
+     - Delete the folder contents
+  2. The launcher will re-download assets on next launch
+  3. This is a large download - ensure stable internet connection
+</Accordion>
+
+## Network and Download Errors
+
+<Accordion title="Connection issues / Failed to download file">
+  **Problem**: Persistent download failures with connection error messages.
+  
+  **Error message**: "Failed to download file. This might have been caused by connection issues. Please try using a VPN such as Cloudflare Warp."
+  
+  **Solutions**:
+  1. **Use a VPN**: Install [Cloudflare WARP](https://1.1.1.1/) or another VPN service
+  2. **Check your connection**: 
+     - Test your internet speed
+     - Try a different network (mobile hotspot, different WiFi)
+  3. **Firewall/Antivirus**: 
+     - Temporarily disable to test
+     - Add exceptions for LiquidLauncher if needed
+  4. **DNS issues**: 
+     - Try changing DNS to 1.1.1.1 (Cloudflare) or 8.8.8.8 (Google)
+  5. **Regional restrictions**: 
+     - Some servers may be blocked in your region
+     - VPN usage is recommended
+  
+  <Warning>
+    If you're experiencing frequent connection issues, your ISP or region may be blocking access to required servers. A VPN typically resolves these issues.
+  </Warning>
+</Accordion>
+
+<Accordion title="Slow download speeds">
+  **Problem**: Downloads are extremely slow or hang.
+  
+  **Solution**:
+  1. Check your internet connection speed
+  2. Adjust concurrent downloads in settings (default: varies by configuration)
+  3. Pause other bandwidth-intensive applications
+  4. Try launching during off-peak hours
+  5. If using VPN, try a different server location
+</Accordion>
+
+## Platform-Specific Issues
+
+### Windows
+
+<Accordion title="Windows Defender blocking launcher">
+  **Problem**: Windows Defender or SmartScreen blocks the launcher.
+  
+  **Solution**:
+  1. Click "More info" in the SmartScreen dialog
+  2. Click "Run anyway"
+  3. Alternatively, add an exception in Windows Defender:
+     - Open Windows Security
+     - Go to "Virus & threat protection"
+     - Click "Manage settings"
+     - Add LiquidLauncher to exclusions
+</Accordion>
+
+<Accordion title="Application directory permission errors">
+  **Problem**: "Failed to create application directory" or permission denied errors.
+  
+  **Solution**:
+  1. Run the launcher as administrator (right-click > Run as administrator)
+  2. Check permissions on `%APPDATA%\CCBlueX\LiquidLauncher`
+  3. If the folder is on a restricted drive, consider reinstalling to a different location
+</Accordion>
+
+### macOS
+
+<Accordion title="macOS Gatekeeper blocking launcher">
+  **Problem**: "LiquidLauncher can't be opened because it is from an unidentified developer."
+  
+  **Solution**:
+  1. Right-click (or Control-click) the application
+  2. Select "Open" from the menu
+  3. Click "Open" in the dialog
+  
+  Or use the command line:
+  ```bash
+  xattr -d com.apple.quarantine /path/to/LiquidLauncher.app
+  ```
+</Accordion>
+
+<Accordion title="Application Support directory issues">
+  **Problem**: Launcher can't create or access files in Application Support.
+  
+  **Solution**:
+  1. Check permissions on `~/Library/Application Support/CCBlueX/LiquidLauncher`
+  2. Grant Full Disk Access to LiquidLauncher in System Preferences > Security & Privacy
+  3. Ensure you're not running out of disk space
+</Accordion>
+
+### Linux
+
+<Accordion title="Missing dependencies">
+  **Problem**: Launcher won't start due to missing system libraries.
+  
+  **Solution** (Ubuntu/Debian):
+  ```bash
+  sudo apt update
+  sudo apt install libwebkit2gtk-4.0-37 libgtk-3-0
+  ```
+  
+  **Solution** (Fedora):
+  ```bash
+  sudo dnf install webkit2gtk3 gtk3
+  ```
+  
+  **Solution** (Arch):
+  ```bash
+  sudo pacman -S webkit2gtk gtk3
+  ```
+</Accordion>
+
+<Accordion title="AppImage won't run">
+  **Problem**: AppImage file won't execute.
+  
+  **Solution**:
+  1. Make the file executable:
+     ```bash
+     chmod +x LiquidLauncher.AppImage
+     ```
+  2. Install FUSE if needed:
+     ```bash
+     # Ubuntu/Debian
+     sudo apt install fuse
+     
+     # Fedora
+     sudo dnf install fuse
+     ```
+  3. Run the AppImage:
+     ```bash
+     ./LiquidLauncher.AppImage
+     ```
+</Accordion>
+
+<Accordion title="Data directory permissions">
+  **Problem**: Permission denied errors on Linux.
+  
+  **Solution**:
+  1. Check ownership of `~/.local/share/CCBlueX/LiquidLauncher`:
+     ```bash
+     ls -la ~/.local/share/CCBlueX/
+     ```
+  2. Fix permissions if needed:
+     ```bash
+     chmod -R u+rw ~/.local/share/CCBlueX/LiquidLauncher
+     ```
+  3. Ensure you're not running as root (not recommended)
+</Accordion>
+
+## Mod and Version Compatibility
+
+<Accordion title="Mods not loading">
+  **Problem**: Installed mods don't appear in-game.
+  
+  **Solution**:
+  1. Verify mods are in the correct game directory:
+     - `<data_dir>/gameDir/<branch>/mods/`
+  2. Ensure mods are compatible with the Minecraft version you're using
+  3. Check for mod conflicts in the logs
+  4. Remove mods one by one to identify problematic ones
+</Accordion>
+
+<Accordion title="Unknown template parameter error">
+  **Problem**: Launch fails with "Unknown template parameter" error.
+  
+  **Cause**: Custom version profile has unsupported template variables.
+  
+  **Solution**:
+  1. This typically indicates a corrupted or incompatible version manifest
+  2. Delete the version folder and re-download
+  3. If using custom profiles, verify the template syntax
+  4. Report the issue with logs if it persists
+</Accordion>
+
+## Performance Issues
+
+<Accordion title="Launcher uses too much memory">
+  **Problem**: Launcher consumes excessive RAM.
+  
+  **Solution**:
+  1. Reduce allocated memory in JVM settings
+  2. Close the launcher after the game starts (disable "Keep launcher open")
+  3. Clear old logs (automatically cleaned after 7 days)
+  4. Restart the launcher periodically
+</Accordion>
+
+<Accordion title="Game crashes on launch">
+  **Problem**: Game window opens briefly then crashes.
+  
+  **Solution**:
+  1. Check the launcher logs (see [Logs page](/troubleshooting/logs))
+  2. Reduce allocated memory if you set it too high
+  3. Update graphics drivers
+  4. Try a different Java distribution
+  5. Remove recently added mods
+  6. Verify your system meets minimum requirements
+</Accordion>
+
+## Still Having Issues?
+
+If none of these solutions work:
+
+1. **Check the logs**: See the [Logs page](/troubleshooting/logs) for information on finding and reading log files
+2. **Search existing issues**: Visit the [GitHub issues page](https://github.com/CCBlueX/LiquidLauncher/issues)
+3. **Report a new issue**: If your problem isn't documented, [open a new issue](https://github.com/CCBlueX/LiquidLauncher/issues/new) with:
+   - Your OS and version
+   - LiquidLauncher version
+   - Complete log files
+   - Steps to reproduce the problem
+4. **Community support**: Join the [Guilded server](https://guilded.gg/CCBlueX) for community help
+
+<Note>
+  When reporting issues, always include your log files. See the [Logs documentation](/troubleshooting/logs) for details on what to include.
+</Note>

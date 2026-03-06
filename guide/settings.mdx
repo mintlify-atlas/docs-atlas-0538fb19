@@ -1,0 +1,571 @@
+---
+title: Settings
+description: Configure LiquidLauncher options and launch parameters
+icon: gear
+---
+
+LiquidLauncher provides extensive configuration options to customize your launch experience, optimize performance, and manage launcher behavior.
+
+## Settings Overview
+
+Settings are stored in `options.json` in the launcher's data directory:
+
+```rust
+// Source: src-tauri/src/app/options.rs:30-40
+pub(crate) struct Options {
+    #[serde(rename = "start")]
+    pub start_options: StartOptions,
+    #[serde(rename = "version")]
+    pub version_options: VersionOptions,
+    #[serde(rename = "launcher")]
+    pub launcher_options: LauncherOptions,
+    #[serde(rename = "premium")]
+    pub premium_options: PremiumOptions,
+}
+```
+
+Settings are organized into four categories:
+
+<CardGroup cols={2}>
+  <Card title="Start Options" icon="play">
+    Memory, JVM arguments, Java distribution, and data paths
+  </Card>
+  <Card title="Version Options" icon="code-branch">
+    Branch selection, build selection, and per-branch mod states
+  </Card>
+  <Card title="Launcher Options" icon="rocket">
+    Concurrent downloads, keep launcher open, and nightly builds
+  </Card>
+  <Card title="Premium Options" icon="crown">
+    Client account authentication and advertisement skipping
+  </Card>
+</CardGroup>
+
+## Start Options
+
+Configure game launch parameters:
+
+### Memory Allocation
+
+Control the maximum heap size allocated to the JVM:
+
+```rust
+// Source: src-tauri/src/app/options.rs:52-53
+memory: u64,  // In megabytes
+```
+
+**Default**: 4096 MB (4 GB)
+
+<Steps>
+  <Step title="Open Settings">
+    Navigate to the General Settings tab in the launcher.
+  </Step>
+
+  <Step title="Adjust Memory Slider">
+    Use the memory slider to set your desired allocation:
+
+    - **Minimum**: 2048 MB (2 GB)
+    - **Maximum**: Your system's total RAM
+    - **Recommended**: 4096-8192 MB for optimal performance
+  </Step>
+
+  <Step title="Save Settings">
+    Settings are automatically saved when modified.
+  </Step>
+</Steps>
+
+<Warning>
+  Allocating too much memory can cause system instability. Leave at least 2-4 GB for your operating system and other applications.
+</Warning>
+
+<Tip>
+  If you experience lag or stuttering, try increasing memory allocation. If you have limited RAM, try decreasing it.
+</Tip>
+
+### JVM Arguments
+
+Add custom Java Virtual Machine arguments:
+
+```rust
+// Source: src-tauri/src/app/options.rs:50-51
+jvm_args: Option<Vec<String>>,
+```
+
+**Default**: `None` (empty)
+
+Common JVM arguments:
+
+<CodeGroup>
+```bash Garbage Collection
+-XX:+UseG1GC
+-XX:+ParallelRefProcEnabled
+-XX:MaxGCPauseMillis=200
+-XX:+UnlockExperimentalVMOptions
+-XX:+DisableExplicitGC
+```
+
+```bash Performance
+-XX:+AlwaysPreTouch
+-XX:+UseStringDeduplication
+-XX:+OptimizeStringConcat
+```
+
+```bash Debugging
+-XX:+PrintGCDetails
+-XX:+PrintGCTimeStamps
+-Xlog:gc*:file=gc.log
+```
+</CodeGroup>
+
+<Note>
+  JVM arguments are advanced options. Incorrect arguments can prevent the game from starting.
+</Note>
+
+### Java Distribution
+
+Choose which Java runtime to use:
+
+```rust
+// Source: src-tauri/src/app/options.rs:48-49
+java_distribution: DistributionSelection,
+```
+
+<Tabs>
+  <Tab title="Automatic">
+    The launcher automatically selects and downloads the appropriate Java version for your Minecraft version.
+
+    **Recommended for most users.**
+  </Tab>
+  <Tab title="Manual">
+    Choose from pre-configured distributions:
+
+    - **Eclipse Temurin**: Standard OpenJDK distribution
+    - **GraalVM**: High-performance JVM with advanced optimizations
+    - **Azul Zulu**: Enterprise-grade OpenJDK
+
+    The launcher will download and manage the selected distribution.
+  </Tab>
+  <Tab title="Custom">
+    Specify a custom Java installation path.
+
+    Use this if you:
+    - Have a specific Java version installed
+    - Want to use a Java distribution not provided by the launcher
+    - Need to use a corporate/modified JVM
+
+    <Warning>
+      Ensure your custom Java version is compatible with your Minecraft version.
+    </Warning>
+  </Tab>
+</Tabs>
+
+### Custom Data Path
+
+Override the default game data directory:
+
+```rust
+// Source: src-tauri/src/app/options.rs:46-47
+custom_data_path: String,
+```
+
+**Default**: Empty (uses default launcher directory)
+
+Use cases:
+- Store game data on a different drive
+- Share data between multiple launchers
+- Keep data on a network drive
+- Separate data for testing
+
+The custom data path contains:
+- Game assets
+- Libraries
+- Instance files
+- World saves
+- Screenshots and logs
+
+<Note>
+  When empty, the launcher uses the default data folder. You can click "Open directory" to reveal the current data location.
+</Note>
+
+## Version Options
+
+Manage version selection and per-branch settings:
+
+```rust
+// Source: src-tauri/src/app/options.rs:56-64
+pub(crate) struct VersionOptions {
+    #[serde(rename = "branchName")]
+    pub branch_name: Option<String>,
+    #[serde(rename = "buildId", default)]
+    pub build_id: i32,
+    #[serde(rename = "options", default)]
+    pub options: HashMap<String, BranchOptions>,
+}
+```
+
+### Branch Selection
+
+- `branch_name: None` → Automatically selects the recommended branch
+- `branch_name: Some("nextgen")` → Uses the "nextgen" branch
+
+See [Version Management](/guide/version-management) for details.
+
+### Build Selection
+
+- `build_id: -1` → Automatically selects the latest build
+- `build_id: 12345` → Uses build 12345
+
+### Branch-Specific Options
+
+Each branch maintains its own mod configuration:
+
+```rust
+// Source: src-tauri/src/app/options.rs:88-94
+pub(crate) struct BranchOptions {
+    #[serde(rename = "modStates", default)]
+    pub mod_states: HashMap<String, bool>,
+    #[serde(rename = "customModStates", default)]
+    pub custom_mod_states: HashMap<String, bool>,
+}
+```
+
+This allows different mod configurations per branch. See [Mods](/guide/mods) for details.
+
+## Launcher Options
+
+Control launcher behavior:
+
+```rust
+// Source: src-tauri/src/app/options.rs:67-78
+pub(crate) struct LauncherOptions {
+    #[serde(rename = "firstRun", default)]
+    pub first_run: bool,
+    #[serde(rename = "showNightlyBuilds")]
+    pub show_nightly_builds: bool,
+    #[serde(rename = "concurrentDownloads")]
+    pub concurrent_downloads: u32,
+    #[serde(rename = "keepLauncherOpen")]
+    pub keep_launcher_open: bool,
+    #[serde(rename = "sessionToken", default = "random_token")]
+    pub session_token: String,
+}
+```
+
+### Concurrent Downloads
+
+Number of simultaneous download connections:
+
+**Default**: 10 connections  
+**Range**: 1-50 connections
+
+Higher values speed up dependency downloads but may strain your network:
+
+- **1-5**: Conservative, good for slow/unstable connections
+- **10-20**: Balanced, recommended for most users
+- **30-50**: Aggressive, for fast connections only
+
+<Warning>
+  Setting this too high may trigger rate limiting from download servers or cause timeouts.
+</Warning>
+
+### Keep Launcher Open
+
+Control launcher window behavior during gameplay:
+
+**Default**: `false` (launcher hides)
+
+<Tabs>
+  <Tab title="Disabled (Default)">
+    When you launch the game:
+    - Launcher window hides automatically
+    - Game runs in the foreground
+    - Launcher reappears when game exits
+
+    **Recommended** to free up system resources.
+  </Tab>
+  <Tab title="Enabled">
+    When you launch the game:
+    - Launcher window remains visible
+    - You can monitor launch progress
+    - Useful for debugging or checking logs
+
+    May consume extra memory while game is running.
+  </Tab>
+</Tabs>
+
+### Show Nightly Builds
+
+Toggle visibility of development builds:
+
+**Default**: `false` (only release builds shown)
+
+When enabled:
+- Nightly/snapshot builds appear in the build selector
+- Access to latest features and fixes
+- Higher risk of bugs and instability
+
+See [Version Management](/guide/version-management#nightly-builds-toggle) for details.
+
+### Session Token
+
+Unique identifier for the launcher instance:
+
+```rust
+// Source: src-tauri/src/app/options.rs:206-208
+fn random_token() -> String {
+    Alphanumeric.sample_string(&mut rand::rng(), 16)
+}
+```
+
+**Default**: Randomly generated 16-character alphanumeric string
+
+This token:
+- Identifies your launcher session
+- Persists between launches
+- Is regenerated if missing
+
+<Info>
+  This is not a security token. It's used for analytics and session tracking.
+</Info>
+
+## Premium Options
+
+Manage LiquidBounce client account features:
+
+```rust
+// Source: src-tauri/src/app/options.rs:80-86
+pub(crate) struct PremiumOptions {
+    #[serde(rename = "account")]
+    pub account: Option<ClientAccount>,
+    #[serde(rename = "skipAdvertisement", default)]
+    pub skip_advertisement: bool,
+}
+```
+
+### Client Account
+
+Authentication with the LiquidBounce backend:
+
+- `account: None` → Not authenticated
+- `account: Some(ClientAccount)` → Authenticated with client account
+
+Client accounts provide:
+- Access to premium features
+- Ability to skip in-client advertisements
+- Cloud configuration sync (if supported)
+
+See the auth commands for authentication flow:
+
+```rust
+// Source: src-tauri/src/app/gui/commands/auth.rs:48-61
+pub(crate) async fn client_account_authenticate(client: Client) -> Result<ClientAccount, String> {
+    let mut account = ClientAccountAuthenticator::start_auth(|uri| {
+        let _ = tauri_plugin_opener::open_url(uri, None::<&str>);
+    })
+        .await
+        .map_err(|e| format!("{}", e))?;
+
+    account
+        .update_info(&client)
+        .await
+        .map_err(|e| format!("unable to fetch user information: {:?}", e))?;
+
+    Ok(account)
+}
+```
+
+### Skip Advertisement
+
+Control in-client advertisement display:
+
+**Default**: `false` (advertisements shown)
+
+<Note>
+  Advertisement skipping only works if you have an authenticated premium client account.
+</Note>
+
+```rust
+// Source: src-tauri/src/app/gui/commands/client.rs:296-300
+let skip_advertisement = options.premium_options.skip_advertisement
+    && client_account
+        .as_ref()
+        .is_some_and(|x| x.get_user_information().is_some_and(|u| u.premium));
+```
+
+Advertisements are skipped only when:
+1. `skip_advertisement` is `true`
+2. You have a client account
+3. The account has premium status
+
+## Default Values
+
+If `options.json` doesn't exist, these defaults are used:
+
+```rust
+// Source: src-tauri/src/app/options.rs:191-200
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            start_options: StartOptions::default(),      // 4GB RAM, auto Java
+            version_options: VersionOptions::default(),  // Latest recommended
+            launcher_options: LauncherOptions::default(), // Hide launcher
+            premium_options: PremiumOptions::default(),  // No premium account
+        }
+    }
+}
+```
+
+<Accordion title="Full Default Values">
+```rust
+// Start Options
+StartOptions {
+    minecraft_account: None,
+    java_distribution: DistributionSelection::Automatic,
+    custom_data_path: String::new(),
+    jvm_args: None,
+    memory: 4096,  // 4 GB
+}
+
+// Version Options
+VersionOptions {
+    branch_name: None,      // Recommended branch
+    build_id: -1,           // Latest build
+    options: HashMap::new(),
+}
+
+// Launcher Options
+LauncherOptions {
+    first_run: true,
+    show_nightly_builds: false,
+    keep_launcher_open: false,
+    concurrent_downloads: 10,
+    session_token: random_token(),  // Random 16-char string
+}
+
+// Premium Options
+PremiumOptions {
+    account: None,
+    skip_advertisement: false,
+}
+```
+</Accordion>
+
+## Loading and Saving Settings
+
+### Loading
+
+```rust
+// Source: src-tauri/src/app/options.rs:97-111
+pub async fn load(app_data: &Path) -> Result<Self> {
+    let file_content = fs::read(app_data.join("options.json")).await?;
+
+    if let Ok(options) = serde_json::from_slice::<Self>(&file_content) {
+        info!("Successfully loaded options from file");
+        return Ok(options);
+    }
+
+    // Try loading legacy format
+    if let Ok(legacy) = serde_json::from_slice::<LegacyOptions>(&file_content) {
+        info!("Successfully loaded legacy options from file");
+        return Ok(Self::from_legacy(legacy));
+    }
+
+    Ok(serde_json::from_slice::<Self>(&file_content)?)
+}
+```
+
+The launcher:
+1. Tries to load current format
+2. Falls back to legacy format if needed
+3. Automatically migrates legacy settings
+
+### Saving
+
+```rust
+// Source: src-tauri/src/app/options.rs:141-145
+pub async fn store(&self, app_data: &Path) -> Result<()> {
+    fs::write(app_data.join("options.json"), serde_json::to_string(&self)?).await?;
+    Ok(())
+}
+```
+
+Settings are saved:
+- Automatically when modified in the UI
+- Before launching the game
+- When the launcher closes
+
+## Legacy Migration
+
+The launcher automatically migrates settings from older versions:
+
+```rust
+// Source: src-tauri/src/app/options.rs:113-139
+fn from_legacy(legacy: LegacyOptions) -> Self {
+    Self {
+        start_options: StartOptions {
+            custom_data_path: legacy.custom_data_path,
+            java_distribution: DistributionSelection::default(),
+            minecraft_account: legacy.current_account,
+            jvm_args: None,
+            memory: 4096,  // Legacy had percentage; default to 4GB
+        },
+        version_options: VersionOptions {
+            branch_name: None,
+            build_id: -1,
+            options: legacy.branch_options,
+        },
+        launcher_options: LauncherOptions {
+            first_run: false,
+            keep_launcher_open: legacy.keep_launcher_open,
+            show_nightly_builds: legacy.show_nightly_builds,
+            concurrent_downloads: legacy.concurrent_downloads as u32,
+            session_token: random_token()
+        },
+        premium_options: PremiumOptions {
+            account: legacy.client_account,
+            skip_advertisement: legacy.skip_advertisement,
+        },
+    }
+}
+```
+
+<Note>
+  Legacy options are automatically converted to the new format on first load. Your settings will be preserved.
+</Note>
+
+## Troubleshooting
+
+### Settings Won't Save
+
+- Check file permissions on the data directory
+- Ensure the launcher isn't running as multiple instances
+- Look for error messages in launcher logs
+- Try manually editing `options.json`
+
+### Settings Reset on Launch
+
+- Verify `options.json` isn't corrupted
+- Check if another program is modifying the file
+- Ensure you have write permissions
+- Backup and restore a working `options.json`
+
+### Memory Slider Not Working
+
+- Verify your system has sufficient RAM
+- Check if system memory detection succeeded
+- Try manually editing the `memory` value in `options.json`
+- Restart the launcher
+
+### Custom Java Path Invalid
+
+- Ensure the path points to a Java executable
+- Verify the Java version is compatible
+- Check file permissions on the Java installation
+- Test the Java executable from command line
+
+### Legacy Settings Not Migrating
+
+- Check if the legacy `options.json` is valid JSON
+- Look for migration errors in logs
+- Manually configure settings in new format
+- Contact support with your legacy `options.json`
