@@ -1,0 +1,95 @@
+{
+  "projectType": "saas",
+  "projectName": "LiquidLauncher",
+  "projectDescription": "The official Minecraft launcher for LiquidBounce, built with Tauri and Rust",
+  "theme": "palm",
+  "primaryColor": "#4474fc",
+  "lightColor": "#98b4fc",
+  "darkColor": "#046cfc",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "User Guide",
+            "pages": [
+              "guide/authentication",
+              "guide/launching-game",
+              "guide/version-management",
+              "guide/mods",
+              "guide/settings"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/launch-parameters",
+              "configuration/java-runtime",
+              "configuration/custom-data-path"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/common-issues",
+              "troubleshooting/logs"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/overview",
+              "development/building",
+              "development/architecture"
+            ]
+          },
+          {
+            "group": "API Reference",
+            "pages": [
+              "api/commands",
+              "api/authentication",
+              "api/client-api",
+              "api/launcher"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Microsoft and offline authentication",
+    "Version and build management",
+    "Custom mod support",
+    "Java runtime auto-download",
+    "Cross-platform desktop application",
+    "Auto-updater integration",
+    "LiquidBounce blog and changelog integration"
+  ],
+  "publicApiSurface": [
+    "login_microsoft",
+    "login_offline",
+    "request_branches",
+    "request_builds",
+    "request_mods",
+    "run_client",
+    "terminate",
+    "install_custom_mod",
+    "delete_custom_mod",
+    "fetch_changelog",
+    "client_account_authenticate"
+  ]
+}
